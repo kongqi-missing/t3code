@@ -48,7 +48,7 @@ export function AddEnvironmentScreen() {
       mountedRef.current = false;
     };
   }, []);
-  // A pairing link (`t3nitro://connections/new?pairingUrl=…`) fills the form; it never connects.
+  // A pairing link (`kqnitro://connections/new?pairingUrl=…`) fills the form; it never connects.
   const linkedPairingUrl =
     (useRoute().params as SettingsRoutes["AddEnvironment"])?.pairingUrl ?? "";
   const [prefilledFrom, setPrefilledFrom] = useState(linkedPairingUrl);
@@ -323,7 +323,7 @@ function T3ConnectSection() {
       ) : (
         <GroupedSection>
           <GroupedRow
-            title={m(msg`Sign in to ${{ product: "T3 Connect" }}`)}
+            title={m(msg`Sign in to ${{ product: "KQ Connect" }}`)}
             subtitle={m(msg("Reach your machines from anywhere, no network setup."))}
             {...(loaded ? { onPress: openAccount, chevron: true } : { tint: theme.tertiary })}
           />

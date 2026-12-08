@@ -152,7 +152,7 @@ const clientApps = {
     name: "expo",
     directory: "apps/mobile",
     packageName: "@t3tools/mobile",
-    bundleId: { ios: "com.t3tools.t3code.dev", android: "com.t3tools.t3code.dev" },
+    bundleId: { ios: "com.github.kongqimissing.kqcode.dev", android: "com.github.kongqimissing.kqcode.dev" },
     artifactNames: { ios: "T3CodeDev.app", android: "app-debug.apk" },
     variant: "development",
     install: "vp run mobile:install",
@@ -162,7 +162,7 @@ const clientApps = {
     name: "nitro",
     directory: "apps/mobile-nitro",
     packageName: "@t3tools/mobile-nitro",
-    bundleId: { ios: "com.t3tools.nitrotrial.dev", android: "com.t3tools.nitrotrial" },
+    bundleId: { ios: "com.github.kongqimissing.nitrotrial.dev", android: "com.github.kongqimissing.nitrotrial" },
     artifactNames: { ios: "ReactNitro.app", android: "app-debug.apk" },
     variant: "nitro-development",
     install: "vp run mobile:install --app nitro",
@@ -1335,7 +1335,7 @@ const installIntoSession = Effect.fn("nativeClient.installIntoSession")(function
   // A session behind a gateway (a device pool) is reachable only with the config that opened it.
   const target = ["--session", session, ...(config ? ["--config", config] : [])];
   // Daemon variables in the shell (a device-pool login) override the config and authenticate
-  // as someone who does not hold this lease; T3 Code's own launcher drops them the same way.
+  // as someone who does not hold this lease; KQ Code's own launcher drops them the same way.
   const agentDeviceEnvironment = config
     ? ["AGENT_DEVICE_DAEMON_BASE_URL", "AGENT_DEVICE_DAEMON_AUTH_TOKEN", "AGENT_DEVICE_CONFIG"]
     : [];
@@ -1397,7 +1397,7 @@ const installIntoSession = Effect.fn("nativeClient.installIntoSession")(function
         ...(app.name === "nitro"
           ? ["--relaunch", ...server.flatMap((argument) => ["--launch-args", argument])]
           : [
-              `t3code-dev://expo-development-client/?url=${url}&disableOnboarding=1&disableFab=1&disableAutoLaunch=1`,
+              `kqcode-dev://expo-development-client/?url=${url}&disableOnboarding=1&disableFab=1&disableAutoLaunch=1`,
             ]),
         ...target,
       ],
@@ -1449,7 +1449,7 @@ const main = Command.make(
     ),
     config: Flag.String("config").pipe(
       Flag.withDescription(
-        "With --session, the agent-device config the session was opened with (T3 Code's device_open returns it in targetArgs). Needed for a device pool behind a gateway.",
+        "With --session, the agent-device config the session was opened with (KQ Code's device_open returns it in targetArgs). Needed for a device pool behind a gateway.",
       ),
       Flag.optional,
     ),

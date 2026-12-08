@@ -129,6 +129,14 @@ function AppSettingsSection() {
 
   return (
     <SettingsSection title={gt({ context: "settings section about this mobile app" })`App`}>
+      <View className="px-4 py-3">
+        <Text className="text-sm text-foreground-muted">
+          <T>
+            KQ Code is an unofficial fork of the T3 Code source code. It is not affiliated with,
+            endorsed by, or maintained by T3 Tools, Inc.
+          </T>
+        </Text>
+      </View>
       <SettingsRow icon="internaldrive" label={gt`Client Storage`} target="SettingsClientStorage" />
       <SettingsRow icon="stethoscope" label={gt`Diagnostics`} target="SettingsDiagnostics" />
       <SettingsRow

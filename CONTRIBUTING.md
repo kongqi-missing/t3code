@@ -1,5 +1,9 @@
 # Contributing
 
+> **Fork notice.** This is the upstream contribution guide, kept for reference. This repository is
+> an **unofficial fork** named KQ Code, is not affiliated with T3 Tools, Inc., and does not feed
+> changes back through the upstream process described below. See [NOTICE.md](./NOTICE.md).
+
 T3 Code is a project built by and for the community of agentic devs pushing the absolute limits of
 modern AI tools.
 

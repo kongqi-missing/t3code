@@ -1,5 +1,10 @@
 # Trademark and Branding Policy
 
+> **Fork notice.** This is the upstream T3 Code trademark and branding policy, kept verbatim for
+> reference. This repository is an **unofficial fork** named KQ Code and is **not affiliated with,
+> endorsed by, or maintained by T3 Tools, Inc.** See [NOTICE.md](./NOTICE.md) and
+> [BRANDING.md](./BRANDING.md) for how this fork complies with it.
+
 The [MIT License](./LICENSE) in this repository applies **only to the source code**. It does not grant any rights to T3 Tools, Inc.'s trademarks, service marks, trade names, trade dress, or branding.
 
 ## Protected marks and brand assets

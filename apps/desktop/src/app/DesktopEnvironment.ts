@@ -164,10 +164,11 @@ const make = Effect.fn("desktop.environment.make")(function* (
   });
   const rootDir = path.resolve(input.dirname, "../../..");
   const appRoot = input.isPackaged ? input.appPath : rootDir;
-  const serverRoot =
+  const serverRoot = Option.getOrElse(config.serverRootOverride, () =>
     input.isPackaged && input.platform === "win32"
       ? path.join(input.resourcesPath, "server.asar")
-      : appRoot;
+      : appRoot,
+  );
   const branding = resolveDesktopAppBranding({
     isDevelopment,
     appVersion: input.appVersion,

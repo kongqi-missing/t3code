@@ -5,16 +5,17 @@
 
 ## 已替换
 
-| 项目 | 上游 | 本分支 |
-| --- | --- | --- |
-| 产品名 | `T3 Code` | `KQ Code` |
-| 远程功能名（用户可见文案） | `T3 Connect` | `KQ Connect` |
-| 桌面 / iOS / Android appId | `com.t3tools.t3code`（`.dev` / `.preview`） | `com.github.kongqimissing.kqcode`（`.dev` / `.preview`） |
-| Linux WMClass / 桌面入口 | `com.t3tools.T3Code` | `com.github.kongqimissing.KQCode` |
-| 其他 `com.t3tools.*` 标识（D-Bus、nitrotrial 等） | `com.t3tools.*` | `com.github.kongqimissing.*` |
-| 深链 scheme | `t3code`, `t3code-dev`, `t3code-preview`, `kqnitro*` | `kqcode`, `kqcode-dev`, `kqcode-preview`, `kqnitro*` |
-| 受管策略路径 | `/Library/Application Support/T3Code/…`、`SOFTWARE\Policies\T3Tools\T3Code` | `…/KQCode/…`、`SOFTWARE\Policies\KongQi\KQCode` |
-| 应用图标 / 字标 | T3 字标（黑色方块） | KQ 字标（靛紫渐变方块） |
+| 项目                                              | 上游                                                                        | 本分支                                                               |
+| ------------------------------------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| 产品名                                            | `T3 Code`                                                                   | `KQ Code`                                                            |
+| 远程功能名（用户可见文案）                        | `T3 Connect`                                                                | `KQ Connect`                                                         |
+| 桌面 / iOS / Android appId                        | `com.t3tools.t3code`（`.dev` / `.preview`）                                 | `com.github.kongqimissing.kqcode`（`.dev` / `.preview`）             |
+| Linux WMClass / 桌面入口                          | `com.t3tools.T3Code`                                                        | `com.github.kongqimissing.KQCode`                                    |
+| 其他 `com.t3tools.*` 标识（D-Bus、nitrotrial 等） | `com.t3tools.*`                                                             | `com.github.kongqimissing.*`                                         |
+| 深链 scheme                                       | `t3code`, `t3code-dev`, `t3code-preview`, `kqnitro*`                        | `kqcode`, `kqcode-dev`, `kqcode-preview`, `kqnitro*`                 |
+| 受管策略路径                                      | `/Library/Application Support/T3Code/…`、`SOFTWARE\Policies\T3Tools\T3Code` | `…/KQCode/…`、`SOFTWARE\Policies\KongQi\KQCode`                      |
+| 默认数据 / 安装目录                               | `~/.t3`、`%APPDATA%\t3code-v2`、`%LOCALAPPDATA%\Programs\t3code`            | `~/.kqcode`、`%APPDATA%\kqcode-v2`、`%LOCALAPPDATA%\Programs\kqcode` |
+| 应用图标 / 字标                                   | T3 字标（黑色方块）                                                         | KQ 字标（靛紫渐变方块）                                              |
 
 图标资产已重新生成：`assets/{dev,nightly,prod}` 下的全部 PNG/ICO、`assets/*/app-icon.icon`
 的 `text.svg` 与 `icon.json`、`assets/prod/logo.svg`、`apps/web/public`、`apps/docs/public`、
@@ -34,7 +35,7 @@ macOS 的 `app-icon.icon` 项目需要用 Icon Composer 在 macOS 上重新导�
 以下名称是代码/构建标识符，替换它们会大面积破坏 workspace 解析与磁盘兼容，本轮未改：
 
 - npm workspace scope `@t3tools/*`、包名 `t3`、`t3code` 及 AUR/打包目录名。
-- CLI 命令 `t3`、环境变量 `T3CODE_*`、用户数据目录 `~/.t3`、`t3.json` 的 schema URL。
+- CLI 命令 `t3`、环境变量 `T3CODE_*`、`t3.json` 的 schema URL（默认主目录已独立为 `~/.kqcode`，Electron profile 已独立为 `kqcode-v2`，与官方 `~/.t3` / `t3code-v2` 隔离）。
 - 代码标识符与文件名：`T3Wordmark`、`T3AppIcon`、`T3Connect*`、`T3Nitro`、
   `scripts/lib/public-config.ts` 的 `T3CodePublicConfig`、测试里的 `git@github.com:T3Tools/T3Code` 夹具等。
 - 上游法律与参考文档原文：`TRADEMARK.md`、`SECURITY.md`、`CONTRIBUTING.md`、
@@ -63,12 +64,19 @@ macOS 的 `app-icon.icon` 项目需要用 Icon Composer 在 macOS 上重新导�
 
 ## 长期维护：一边加功能，一边拉官方更新
 
-### 先看清现状
+### 当前状态
 
-`origin` 是你的 fork，`upstream` 是官方仓库，两个 remote 都已配好，但 `upstream/main`
-还没 fetch 过。更关键的是：目前这一轮 rebrand 全部是**未提交**的工作区改动（1100+ 文件）。
-这是最好的整理窗口——**先把品牌层压成一个独立提交，再开始写功能**。如果把品牌改动和
-新功能混在同一个提交里，以后就没法把两者拆开，同步上游会越来越痛。
+- `origin` 是自有 fork（`https://github.com/kongqi-missing/t3code.git`），`upstream` 是官方仓库
+  （`https://github.com/pingdotgg/t3code.git`）；`git remote get-url --push upstream` 返回 `DISABLE`，
+  防止误推到上游。
+- `upstream/main` 已 fetch，当前记录 SHA 为 `aa1e4041ce39c850a78a561cf04c5b2aa9091abb`
+  （2026-12-08）。`git config rerere.enabled` 已开启。
+- 品牌层已提交为 `9b75ae6d8a358cf2cb552c22b70567ad7491e38b`
+  （`chore(fork): rebrand to KQ Code (unofficial)`），tag `fork-brand-v1` 已推送到 `origin`。
+- **更新路径是源码同步，不是二进制自动更新**：本 fork 的 Windows 安装包不带
+  `resources/app-update.yml`，DesktopUpdates 会显示「no update feed is configured」。官方修复通过
+  `git fetch upstream` + 人工 merge + 重新打包进入改版；不配置自动 merge、不配置官方 release feed。
+  把官方 `app-update.yml` 装进改版会让 electron-updater 下载官方签名包并覆盖改版，禁止这样做。
 
 ### 核心矛盾
 
@@ -84,22 +92,24 @@ macOS 的 `app-icon.icon` 项目需要用 Icon Composer 在 macOS 上重新导�
 
 ### 三层结构
 
-| 层 | 内容 | 规则 |
-| --- | --- | --- |
-| `upstream/main` | 官方代码原样 | 只读镜像，**永远不在这里提交** |
-| 品牌层 | 1 个提交：名称 / appId / 图标 / unofficial 声明 / fork 常量 | 可由脚本重新生成 |
-| 功能层 | 你的新功能 | 一堆小提交，叠在品牌层之上，尽量放新文件 |
+| 层              | 内容                                                        | 规则                                     |
+| --------------- | ----------------------------------------------------------- | ---------------------------------------- |
+| `upstream/main` | 官方代码原样                                                | 只读镜像，**永远不在这里提交**           |
+| 品牌层          | 1 个提交：名称 / appId / 图标 / unofficial 声明 / fork 常量 | 可由脚本重新生成                         |
+| 功能层          | 你的新功能                                                  | 一堆小提交，叠在品牌层之上，尽量放新文件 |
 
-### 一次性设置（由你执行，我没有替你提交或 fetch）
+### 一次性设置（已完成）
 
 ```bash
-git fetch upstream                              # 生成 upstream/main 引用
-git remote set-url --push upstream DISABLE     # upstream 现在也配了 push URL，防误推
-git config rerere.enabled true                 # 记住重复出现的冲突解法
+git fetch --no-tags upstream main           # 生成 upstream/main
+git remote set-url --push upstream DISABLE # 防误推
+git config rerere.enabled true              # 记住重复出现的冲突解法
 
 git add -A
 git commit -m "chore(fork): rebrand to KQ Code (unofficial)"
-git tag fork-brand-v1                         # 记住这一版品牌层，rebase 时要用
+git tag fork-brand-v1
+git push origin main
+git push origin refs/tags/fork-brand-v1
 ```
 
 之后所有功能都在 `git switch -c feat/<name>` 上写，一个功能一个提交。
@@ -108,14 +118,15 @@ git tag fork-brand-v1                         # 记住这一版品牌层，rebas
 
 ```bash
 git fetch upstream
+git rev-parse upstream/main                # 记录本次同步的官方 SHA
 git switch -c sync/upstream-$(date +%Y%m%d) main
 
-git merge upstream/main                       # 冲突只出现在双方都改过的行
+git merge upstream/main                    # 冲突只出现在双方都改过的行
 # 解决冲突后：
-vp run fork:brand                             # 补上上游新引入的 T3 文案 / 旧 appId
-vp run i18n:generate                          # 若改到 msg()/gt 源串，重算 GT 哈希键
+vp run fork:brand                          # 补上上游新引入的 T3 文案 / 旧 appId
+vp run i18n:generate                       # 若改到 msg()/gt 源串，重算 GT 哈希键
 vp run i18n:check
-vp run fork:brand:check                       # 应输出 "no upstream drift"
+vp run fork:brand:check                    # 应输出 "no upstream drift"
 vp run check:changed
 git commit -am "chore(fork): re-apply branding after upstream sync"
 ```
@@ -155,7 +166,8 @@ git tag -f fork-brand-v2
 - **不要用 GitHub 网页的 "Sync fork" 按钮**：它会在默认分支上造 merge commit，分叉这么大时
   冲突会一次性全爆出来。用上面的 CLI 流程。
 - **不要 `git merge -X ours`**：冲突时静默保留你的版本，会把上游的安全修复一起吞掉。
-- `origin` 是 `blob:none` 的 partial clone，第一次 `git fetch upstream` 会按需拉 blob，保持网络可用。
+- `origin` 是 `blob:none` 的 partial clone，首次 `git fetch upstream` 已完成；后续 fetch 仍会按需拉 blob，
+  保持网络可用。
 - 每次合并后都要跑 `vp run fork:brand:check`（可以挂到 CI），否则上游新文案会悄悄漏回 `T3 Code`。
 - 改过 `msg()` / `gt` 源串就必须 `vp run i18n:generate` + `vp run i18n:check`；翻译键是源串哈希，
   直接改 JSON 会让运行时找不到译文。

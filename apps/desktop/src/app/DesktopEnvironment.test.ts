@@ -60,6 +60,24 @@ describe("DesktopEnvironment", () => {
     }),
   );
 
+  it.effect("allows overriding the packaged Windows server root via env", () =>
+    Effect.gen(function* () {
+      const environment = yield* makeEnvironment(
+        {
+          platform: "win32",
+          isPackaged: true,
+          appPath: "/install/resources/app",
+          resourcesPath: "/install/resources",
+        },
+        { T3CODE_DESKTOP_SERVER_ROOT: "/repo" },
+      );
+
+      assert.equal(environment.serverRoot, "/repo");
+      assert.equal(environment.backendEntryPath, "/repo/apps/server/dist/bin.mjs");
+      assert.equal(environment.clientAssetsDir, "/repo/apps/server/dist/client");
+    }),
+  );
+
   it.effect("keeps implicit development state separate from production state", () =>
     Effect.gen(function* () {
       const development = yield* makeEnvironment(
@@ -68,8 +86,8 @@ describe("DesktopEnvironment", () => {
       );
       const production = yield* makeEnvironment();
 
-      assert.equal(development.stateDir, "/Users/alice/.t3/dev");
-      assert.equal(production.stateDir, "/Users/alice/.t3/userdata");
+      assert.equal(development.stateDir, "/Users/alice/.kqcode/dev");
+      assert.equal(production.stateDir, "/Users/alice/.kqcode/userdata");
     }),
   );
 });

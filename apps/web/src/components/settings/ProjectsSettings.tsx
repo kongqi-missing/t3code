@@ -6,6 +6,7 @@ import { LayersIcon } from "lucide-react";
 import { Button } from "../ui/button";
 import { ProjectActionsSettings } from "./ProjectActionsSettings";
 import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
+import { ProjectSubagentRoutesSettings } from "./ProjectSubagentRoutesSettings";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { SettingsScopeNotice } from "./SettingsScopeNotice";
 import { SettingsPageContainer, SettingsRow } from "./settingsLayout";
@@ -68,9 +69,10 @@ export function ProjectsSettings() {
         unavailable
       ) : (
         <SettingsPageContainer className="gap-6">
+          <ProjectSubagentRoutesSettings />
           <ProjectActionsSettings />
           <SettingsScopeNotice inline target="project">
-            {gt`Choose a project to manage its name, icon, checkouts and actions.`}
+            {gt`Choose a project to manage its name, icon, checkouts, subagent routes and actions.`}
           </SettingsScopeNotice>
         </SettingsPageContainer>
       )}

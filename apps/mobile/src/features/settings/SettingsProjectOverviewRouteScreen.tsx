@@ -6,6 +6,7 @@ import { Button } from "../../components/ui/Button";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import * as Dialog from "../../components/ui/Dialog";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { planProjectRemoval } from "@t3tools/client-runtime/state/projects";
 import {
   isAtomCommandInterrupted,
@@ -455,6 +456,41 @@ function ProjectOverviewContent(props: {
           />
         );
       })}
+      {(() => {
+        const target = props.connectedTargets.find(
+          (entry) => entry.environmentId === representative.environmentId,
+        );
+        const routes = target
+          ? resolveProjectSettings(target.serverConfig.settings, representative.id).settings
+              .subagentRoutes
+          : [];
+        if (routes.length === 0) return null;
+        return (
+          <SettingsSection title={gt`Subagent routing`}>
+            {routes.map((route, index) => (
+              <View
+                key={route.id}
+                className={index === 0 ? "gap-1 p-4" : "gap-1 border-t border-border-subtle p-4"}
+              >
+                <Text className="text-base text-foreground">
+                  {route.name}
+                  {!route.enabled ? ` · ${gt`disabled`}` : ""}
+                </Text>
+                <Text className="text-xs text-foreground-muted">
+                  {route.providerInstanceId === null
+                    ? gt`Primary agent decides`
+                    : route.model === null
+                      ? gt`${{ provider: route.providerInstanceId }} · Primary decides model`
+                      : `${route.providerInstanceId} · ${route.model}`}
+                </Text>
+                <Text className="text-sm leading-normal text-foreground-muted">
+                  {route.description}
+                </Text>
+              </View>
+            ))}
+          </SettingsSection>
+        );
+      })()}
       <SettingsSection title={gt({ context: "section heading for destructive actions" })`Danger`}>
         <SettingsActionRow
           icon="trash"

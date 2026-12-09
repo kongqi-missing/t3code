@@ -107,6 +107,7 @@ export function withCreationProvenance(
     case "thread.fork":
     case "thread.merge_back":
     case "delegated_task.request":
+    case "delegated_task.reuse":
       return { ...command, ...provenance };
     default:
       return command;
@@ -133,6 +134,8 @@ function existingThreadIdsForCommand(
         ? [command.sourceThreadId]
         : [command.sourceThreadId, command.targetThreadId];
     case "delegated_task.request":
+    case "delegated_task.reuse":
+    case "delegated_task.disposition":
     case "delegated_task.wake-policy":
     case "delegated_task.completion-delivery.acknowledge":
     case "delegated_task.completion-delivery.dispose":
@@ -807,6 +810,7 @@ const make = Effect.gen(function* () {
           ),
         );
       case "delegated_task.request":
+      case "delegated_task.reuse":
         return orchestrator.getThreadRecords(command.parentThreadId, []).pipe(
           Effect.flatMap((parent) =>
             assertProviderInstanceEnabled({

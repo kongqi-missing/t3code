@@ -212,6 +212,40 @@ describe("deriveThreadTurnSubagents", () => {
     expect(turn?.subagents.map((entry) => entry.id)).toEqual(["latest"]);
     expect(resolveSubagentPillSegment(turn)?.label).toBe("1 done");
   });
+
+  it("drops retired subagents and retains deduplicated kept subagents across later turns", () => {
+    const keptChild = ThreadId.make("thread-kept");
+    const turn = deriveThreadTurnSubagents({
+      runs: [finishedRun, run("run-2", "completed")],
+      subagents: [
+        subagent({
+          id: "kept-v1",
+          childThreadId: keptChild,
+          status: "completed",
+          disposition: "kept",
+          startedAt: at("2026-06-20T00:00:01.000Z"),
+        }),
+        subagent({
+          id: "kept-v2",
+          childThreadId: keptChild,
+          status: "completed",
+          disposition: "kept",
+          startedAt: at("2026-06-20T00:00:02.000Z"),
+        }),
+        subagent({
+          id: "retired-latest",
+          runId: RunId.make("run-2"),
+          childThreadId: ThreadId.make("thread-retired"),
+          status: "completed",
+          disposition: "retired",
+          startedAt: at("2026-06-20T00:00:03.000Z"),
+        }),
+      ],
+    });
+
+    expect(turn?.subagents.map((entry) => entry.id)).toEqual(["kept-v2"]);
+    expect(resolveSubagentPillSegment(turn)?.label).toBe("1 done");
+  });
 });
 
 const stopAgent = {

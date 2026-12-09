@@ -35,9 +35,16 @@ import {
   type OrchestratorMcpTarget,
   type OrchestratorMcpTaskCancelInput,
   type OrchestratorMcpTaskCancelResult,
+  type OrchestratorMcpTaskLifecycleInput,
+  type OrchestratorMcpTaskLifecycleResult,
+  type OrchestratorMcpReusableSubagent,
+  type OrchestratorMcpSubagentRoute,
   type OrchestratorMcpUpdateScheduledTaskInput,
   type OrchestratorMcpListScheduledTasksInput,
   type ProjectId,
+  findEnabledSubagentRoute,
+  listEnabledSubagentRoutes,
+  type SubagentRoute,
   type OrchestratorMcpThreadDetail,
   type OrchestratorMcpThreadInterruptInput,
   type OrchestratorMcpThreadInterruptResult,
@@ -219,6 +226,10 @@ export interface OrchestratorMcpServiceShape {
     scope: McpInvocationScope,
     input: OrchestratorMcpTaskCancelInput,
   ) => Effect.Effect<OrchestratorMcpTaskCancelResult, OrchestratorMcpFailure>;
+  readonly taskLifecycle: (
+    scope: McpInvocationScope,
+    input: OrchestratorMcpTaskLifecycleInput,
+  ) => Effect.Effect<OrchestratorMcpTaskLifecycleResult, OrchestratorMcpFailure>;
   readonly createThreads: (
     scope: McpInvocationScope,
     input: OrchestratorMcpCreateThreadsInput,
@@ -2183,6 +2194,8 @@ const make = Effect.gen(function* () {
       hasPendingChildRuns: hasPendingChildRuns(childControls, childRun),
       providerInstanceId: modelSelection.instanceId,
       model: modelSelection.model,
+      ...(task.routeName === undefined ? {} : { route: task.routeName }),
+      ...(task.disposition === undefined ? {} : { disposition: task.disposition }),
       executedModel: runExecutedModel(childControls, executionRun),
       options: modelSelection.options ?? [],
       summary: derivedResult,
@@ -2382,6 +2395,8 @@ const make = Effect.gen(function* () {
       hasPendingChildRuns: false,
       providerInstanceId: task.providerInstanceId,
       model: task.model,
+      ...(task.routeName === undefined ? {} : { route: task.routeName }),
+      ...(task.disposition === undefined ? {} : { disposition: task.disposition }),
       executedModel: task.executedModel ?? null,
       summary: task.result,
       resultContextTransferId: null,
@@ -3000,6 +3015,114 @@ const make = Effect.gen(function* () {
       const inherited = parent?.thread.modelSelection;
       const searchTerms =
         input.search?.normalize("NFD").toLowerCase().split(/\s+/).filter(Boolean) ?? [];
+      const subagentRoutes: ReadonlyArray<OrchestratorMcpSubagentRoute> =
+        parent === undefined
+          ? []
+          : listEnabledSubagentRoutes(
+              resolveProjectSettings(settings, parent.thread.projectId).settings.subagentRoutes,
+            ).map((route) => ({
+              name: route.name,
+              description: route.description,
+              providerInstanceId: route.providerInstanceId,
+              model: route.model,
+              ...(route.options === undefined || route.options.length === 0
+                ? {}
+                : { options: [...route.options] }),
+            }));
+      const reusableSubagents: ReadonlyArray<OrchestratorMcpReusableSubagent> =
+        parent === undefined
+          ? []
+          : yield* Effect.gen(function* () {
+              const records = yield* loadThreadRecords(parent.thread.id, ["subagents"]);
+              const byChild = new Map<ThreadId, Array<OrchestrationV2Subagent>>();
+              for (const task of records.subagents) {
+                if (
+                  task.origin !== "app_owned" ||
+                  task.childThreadId === null ||
+                  task.remoteChild !== undefined
+                ) {
+                  continue;
+                }
+                const list = byChild.get(task.childThreadId) ?? [];
+                list.push(task);
+                byChild.set(task.childThreadId, list);
+              }
+              const candidates: Array<OrchestrationV2Subagent> = [];
+              for (const tasks of byChild.values()) {
+                if (
+                  tasks.some(
+                    (task) =>
+                      isOrchestrationV2WorkActive(task.status) || task.disposition === "retired",
+                  )
+                ) {
+                  continue;
+                }
+                const latest = tasks.reduce((best, candidate) => {
+                  const candidateTime = DateTime.toEpochMillis(
+                    candidate.startedAt ?? candidate.updatedAt,
+                  );
+                  const bestTime = DateTime.toEpochMillis(best.startedAt ?? best.updatedAt);
+                  if (candidateTime !== bestTime) {
+                    return candidateTime > bestTime ? candidate : best;
+                  }
+                  return DateTime.toEpochMillis(candidate.updatedAt) >=
+                    DateTime.toEpochMillis(best.updatedAt)
+                    ? candidate
+                    : best;
+                });
+                if (
+                  latest.status !== "completed" &&
+                  latest.status !== "failed" &&
+                  latest.status !== "cancelled" &&
+                  latest.status !== "interrupted"
+                ) {
+                  continue;
+                }
+                candidates.push(latest);
+              }
+              candidates.sort((left, right) => {
+                const keptDelta =
+                  Number(right.disposition === "kept") - Number(left.disposition === "kept");
+                if (keptDelta !== 0) return keptDelta;
+                const rightTime = DateTime.toEpochMillis(
+                  right.completedAt ?? right.startedAt ?? right.updatedAt,
+                );
+                const leftTime = DateTime.toEpochMillis(
+                  left.completedAt ?? left.startedAt ?? left.updatedAt,
+                );
+                return rightTime - leftTime;
+              });
+              const verified: Array<OrchestratorMcpReusableSubagent> = [];
+              for (const task of candidates) {
+                if (verified.length >= 20) break;
+                if (task.childThreadId === null) continue;
+                const shell = yield* threadManagement
+                  .getThreadShell(task.childThreadId)
+                  .pipe(Effect.orElseSucceed(() => null));
+                if (
+                  shell === null ||
+                  shell.deletedAt !== null ||
+                  shell.archivedAt !== null ||
+                  shell.activeRunId !== null ||
+                  shell.pendingRuntimeRequest !== null
+                ) {
+                  continue;
+                }
+                verified.push({
+                  taskId: task.id,
+                  childThreadId: task.childThreadId,
+                  title: shell.title ?? task.title,
+                  ...(task.routeName === undefined ? {} : { route: task.routeName }),
+                  providerInstanceId: shell.modelSelection.instanceId,
+                  model: shell.modelSelection.model,
+                  status: task.status as TerminalTaskStatus,
+                  ...(task.disposition === undefined ? {} : { disposition: task.disposition }),
+                  completedAt:
+                    task.completedAt === null ? null : DateTime.formatIso(task.completedAt),
+                });
+              }
+              return verified;
+            });
       return {
         parentThreadId: parent?.thread.id ?? null,
         inheritedProviderInstanceId: inherited?.instanceId ?? null,
@@ -3014,6 +3137,8 @@ const make = Effect.gen(function* () {
           ) ?? [],
         runtimeMode: limits.runtimeMode,
         interactionMode: limits.interactionMode,
+        ...(subagentRoutes.length === 0 ? {} : { subagentRoutes }),
+        ...(reusableSubagents.length === 0 ? {} : { reusableSubagents }),
         providers: providers.map((provider) => {
           // Snapshots list instances any project enables; delegate_task checks the caller's project.
           const enabledForCaller =
@@ -3085,6 +3210,18 @@ const make = Effect.gen(function* () {
           ? undefined
           : PeerForwarding.remoteTarget(callerScope, input.target.environmentId);
       if (input.target !== undefined && environmentId !== undefined) {
+        if (input.reuseTaskId !== undefined) {
+          return yield* failure(
+            "invalid_request",
+            "Cannot combine reuseTaskId with a linked target.environmentId.",
+          );
+        }
+        if (input.route !== undefined) {
+          return yield* failure(
+            "invalid_request",
+            "Project subagent routes apply to local delegations on this environment. Omit target.environmentId or omit route.",
+          );
+        }
         yield* requireCapability(callerScope);
         const scope = yield* requireThreadScope(callerScope, "delegate_task");
         // The task's child runs as an ordinary thread there; this thread keeps the task.
@@ -3125,12 +3262,226 @@ const make = Effect.gen(function* () {
       const commandId = stableCommandId({
         scope,
         requestKey: key,
-        operation: "delegate-task",
+        operation: input.reuseTaskId === undefined ? "delegate-task" : "delegate-task-reuse",
       });
       const isRetryOfAcceptedDelegation = yield* threadManagement.hasReceipt(commandId);
+      let matchedRoute: SubagentRoute | undefined;
+      if (input.route !== undefined) {
+        const settings = yield* serverSettings.getSettings.pipe(
+          Effect.mapError(() => failure("orchestration_error", "Unable to read server settings.")),
+        );
+        const projectRoutes = resolveProjectSettings(settings, parent.thread.projectId).settings
+          .subagentRoutes;
+        matchedRoute = findEnabledSubagentRoute(projectRoutes, input.route);
+        if (matchedRoute === undefined && !isRetryOfAcceptedDelegation) {
+          const available = listEnabledSubagentRoutes(projectRoutes).map((route) => route.name);
+          return yield* failure(
+            "route_not_found",
+            available.length > 0
+              ? `Subagent route "${input.route}" is not configured or is disabled for this project. Available routes: ${available.join(", ")}.`
+              : `Subagent route "${input.route}" is not available because no subagent routes are enabled for this project.`,
+          );
+        }
+      }
+      const mergeRouteTarget = (
+        route: SubagentRoute,
+        requested: OrchestratorMcpTarget | undefined,
+      ): OrchestratorMcpTarget | undefined => {
+        if (route.providerInstanceId === null) return requested;
+        const routeProvider = providers.find(
+          (provider) => provider.instanceId === route.providerInstanceId,
+        );
+        const sameProvider =
+          (requested?.providerInstanceId === undefined ||
+            requested.providerInstanceId === route.providerInstanceId) &&
+          (requested?.driverKind === undefined ||
+            routeProvider === undefined ||
+            requested.driverKind === routeProvider.driver);
+        const model = route.model ?? (sameProvider ? requested?.model : undefined);
+        const routeOptions =
+          route.model !== null && route.options !== undefined && route.options.length > 0
+            ? route.options
+            : undefined;
+        const sameModel =
+          sameProvider &&
+          (route.model === null ||
+            requested?.model === undefined ||
+            requested.model === route.model);
+        const options =
+          routeOptions !== undefined
+            ? sameModel && requested?.options !== undefined && requested.options.length > 0
+              ? [
+                  ...requested.options.filter(
+                    (option) => !routeOptions.some((pinned) => pinned.id === option.id),
+                  ),
+                  ...routeOptions,
+                ]
+              : [...routeOptions]
+            : sameModel
+              ? requested?.options
+              : undefined;
+        return {
+          ...(requested?.environmentId === undefined
+            ? {}
+            : { environmentId: requested.environmentId }),
+          ...(requested?.projectId === undefined ? {} : { projectId: requested.projectId }),
+          providerInstanceId: route.providerInstanceId,
+          ...(model === undefined ? {} : { model }),
+          ...(options === undefined ? {} : { options }),
+        };
+      };
+      if (input.reuseTaskId !== undefined) {
+        if (input.isolation === "worktree") {
+          return yield* failure(
+            "invalid_request",
+            'Cannot combine reuseTaskId with isolation "worktree". Reused subagents continue in their existing workspace.',
+          );
+        }
+        const parentSubagents = (yield* loadThreadRecords(scope.thread.threadId, ["subagents"]))
+          .subagents;
+        const sourceTask = parentSubagents.find(
+          (candidate) => candidate.id === input.reuseTaskId && candidate.origin === "app_owned",
+        );
+        if (sourceTask === undefined) {
+          return yield* taskNotFound(scope, input.reuseTaskId);
+        }
+        if (sourceTask.childThreadId === null || sourceTask.remoteChild !== undefined) {
+          return yield* failure(
+            "task_not_reusable",
+            `Delegated task ${input.reuseTaskId} runs remotely and cannot be reused with reuseTaskId.`,
+          );
+        }
+        const siblingTasks = parentSubagents.filter(
+          (candidate) =>
+            candidate.origin === "app_owned" &&
+            candidate.childThreadId === sourceTask.childThreadId,
+        );
+        if (!isRetryOfAcceptedDelegation) {
+          if (siblingTasks.some((candidate) => isOrchestrationV2WorkActive(candidate.status))) {
+            return yield* failure(
+              "task_not_reusable",
+              `Subagent ${input.reuseTaskId} is still running. Wait for it to finish before reusing it.`,
+            );
+          }
+          if (siblingTasks.some((candidate) => candidate.disposition === "retired")) {
+            return yield* failure(
+              "task_not_reusable",
+              `Subagent ${input.reuseTaskId} has been retired and cannot be reused.`,
+            );
+          }
+        }
+        const childShell = yield* threadManagement
+          .getThreadShell(sourceTask.childThreadId)
+          .pipe(Effect.mapError(threadManagementFailure));
+        if (
+          childShell === null ||
+          childShell.deletedAt !== null ||
+          (!isRetryOfAcceptedDelegation && childShell.archivedAt !== null)
+        ) {
+          return yield* failure(
+            "task_not_reusable",
+            `Subagent thread ${sourceTask.childThreadId} has been archived or deleted and cannot be reused.`,
+          );
+        }
+        if (!isRetryOfAcceptedDelegation) {
+          yield* resolveRuntimeMode(parent.thread.runtimeMode, childShell.runtimeMode);
+          yield* resolveInteractionMode(parent.thread.interactionMode, childShell.interactionMode);
+        }
+        const reuseTargetInput: OrchestratorMcpTarget | undefined =
+          matchedRoute !== undefined
+            ? mergeRouteTarget(matchedRoute, input.target)
+            : input.target !== undefined
+              ? input.target
+              : {
+                  providerInstanceId: childShell.modelSelection.instanceId,
+                  model: childShell.modelSelection.model,
+                  ...(childShell.modelSelection.options === undefined
+                    ? {}
+                    : { options: [...childShell.modelSelection.options] }),
+                };
+        const target = yield* resolveTargetRechecking({
+          parent,
+          target: reuseTargetInput,
+          providers,
+          cwd: yield* parentWorkspaceCwd(parent),
+          skipProjectEnablementFilter: isRetryOfAcceptedDelegation,
+          skipAgentModeRefusal: isRetryOfAcceptedDelegation,
+        });
+        const runtimeMode = yield* resolveRuntimeMode(
+          parent.thread.runtimeMode,
+          input.runtimeMode,
+          target,
+        );
+        const interactionMode = yield* resolveInteractionMode(
+          parent.thread.interactionMode,
+          input.interactionMode,
+        );
+        const parentNodeId = parentRun.rootNodeId;
+        const routeName = matchedRoute?.name;
+        return yield* Effect.uninterruptibleMask((restore) =>
+          Effect.gen(function* () {
+            const result = yield* threadManagement
+              .dispatch({
+                type: "delegated_task.reuse",
+                createdBy: "agent",
+                creationSource: "mcp",
+                commandId,
+                parentThreadId: scope.thread.threadId,
+                parentRunId: parentRun.id,
+                parentNodeId,
+                sourceTaskId: sourceTask.id,
+                task: taskPrompt(input),
+                ...(title === undefined ? {} : { title }),
+                ...(routeName === undefined ? {} : { routeName }),
+                modelSelection: target.modelSelection,
+                runtimeMode,
+                interactionMode,
+                completionWake: input.mode === "wait" ? "settled_only" : "always",
+              })
+              .pipe(
+                Effect.mapError((error) => {
+                  if (error._tag === "ThreadManagementProviderInstanceDisabledError") {
+                    return threadManagementFailure(error);
+                  }
+                  const detail = userFacingDispatchErrorMessage(error) ?? errorMessage(error);
+                  if (
+                    detail.includes("retired") ||
+                    detail.includes("archived") ||
+                    detail.includes("deleted") ||
+                    detail.includes("reused") ||
+                    detail.includes("active") ||
+                    detail.includes("queued")
+                  ) {
+                    return failure("task_not_reusable", detail);
+                  }
+                  return failure(
+                    "orchestration_error",
+                    `Unable to reuse delegated subagent ${input.reuseTaskId}: ${detail}`,
+                  );
+                }),
+              );
+            const taskEvent = result.storedEvents.find(
+              (stored) =>
+                stored.event.type === "subagent.updated" &&
+                stored.event.payload.origin === "app_owned",
+            );
+            if (taskEvent?.event.type !== "subagent.updated") {
+              return yield* failure(
+                "orchestration_error",
+                "Delegated task reuse command did not produce a task projection.",
+              );
+            }
+            const taskId = taskEvent.event.payload.id;
+            return yield* input.mode === "wait"
+              ? awaitTask(scope, taskId, key, input.timeoutMs, restore)
+              : restore(readTask(scope, taskId, false, true));
+          }),
+        );
+      }
       const target = yield* resolveTargetRechecking({
         parent,
-        target: input.target,
+        target:
+          matchedRoute === undefined ? input.target : mergeRouteTarget(matchedRoute, input.target),
         providers,
         cwd: yield* parentWorkspaceCwd(parent),
         skipProjectEnablementFilter: isRetryOfAcceptedDelegation,
@@ -3234,6 +3585,7 @@ const make = Effect.gen(function* () {
               parentNodeId,
               task: taskPrompt(input),
               ...(title === undefined ? {} : { title }),
+              ...(matchedRoute === undefined ? {} : { routeName: matchedRoute.name }),
               modelSelection: target.modelSelection,
               runtimeMode,
               interactionMode,
@@ -3291,6 +3643,85 @@ const make = Effect.gen(function* () {
       const scope = yield* requireThreadScope(callerScope, "task_status");
       return yield* readTask(scope, taskId, false, true);
     }),
+    taskLifecycle: Effect.fn("OrchestratorMcpService.taskLifecycle")(
+      function* (callerScope, input) {
+        yield* requireCapability(callerScope);
+        const scope = yield* requireThreadScope(callerScope, "task_lifecycle");
+        const subagents = yield* loadTasks(scope.thread.threadId, [input.taskId]);
+        const task = subagents.find(
+          (candidate) => candidate.id === input.taskId && candidate.origin === "app_owned",
+        );
+        if (task === undefined) {
+          return yield* taskNotFound(scope, input.taskId);
+        }
+        if (isOrchestrationV2WorkActive(task.status)) {
+          return yield* failure(
+            "invalid_request",
+            `Delegated task ${input.taskId} is still active. Wait for it to finish or call task_cancel before calling task_lifecycle.`,
+          );
+        }
+        const disposition = input.action === "keep" ? ("kept" as const) : ("retired" as const);
+        if (
+          disposition === "kept" &&
+          (task.childThreadId === null || task.remoteChild !== undefined)
+        ) {
+          return yield* failure(
+            "task_not_reusable",
+            `Delegated task ${input.taskId} runs remotely and cannot be kept for reuse.`,
+          );
+        }
+        if (task.childThreadId !== null) {
+          const parentProjection = yield* loadThreadRecords(scope.thread.threadId, []);
+          const childShell = yield* threadManagement
+            .getThreadShell(task.childThreadId)
+            .pipe(Effect.mapError(threadManagementFailure));
+          if (childShell !== null && childShell.deletedAt === null) {
+            yield* resolveRuntimeMode(parentProjection.thread.runtimeMode, childShell.runtimeMode);
+            yield* resolveInteractionMode(
+              parentProjection.thread.interactionMode,
+              childShell.interactionMode,
+            );
+          }
+        }
+        const key = yield* requestKey(input.clientRequestId);
+        yield* threadManagement
+          .dispatch({
+            type: "delegated_task.disposition",
+            commandId: stableCommandId({
+              scope,
+              requestKey: key,
+              operation: `task-lifecycle-${input.action}`,
+            }),
+            parentThreadId: scope.thread.threadId,
+            taskId: task.id,
+            disposition,
+          })
+          .pipe(
+            Effect.mapError((error) => {
+              const detail = userFacingDispatchErrorMessage(error) ?? errorMessage(error);
+              if (detail.includes("active") || detail.includes("queued")) {
+                return failure("invalid_request", detail);
+              }
+              if (
+                detail.includes("retired") ||
+                detail.includes("archived") ||
+                detail.includes("deleted") ||
+                detail.includes("remote")
+              ) {
+                return failure("task_not_reusable", detail);
+              }
+              return failure("orchestration_error", `Unable to update task lifecycle: ${detail}`);
+            }),
+          );
+        return {
+          taskId: task.id,
+          childThreadId: task.childThreadId,
+          ...(task.routeName === undefined ? {} : { route: task.routeName }),
+          disposition,
+          archived: disposition === "retired" && task.childThreadId !== null,
+        };
+      },
+    ),
     cancelTask: Effect.fn("OrchestratorMcpService.cancelTask")(function* (callerScope, input) {
       const scope = yield* requireThreadScope(callerScope, "task_cancel");
       const current = yield* readTask(scope, input.taskId);

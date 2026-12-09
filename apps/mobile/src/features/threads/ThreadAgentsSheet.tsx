@@ -21,19 +21,23 @@ import * as DateTime from "effect/DateTime";
 import { Atom } from "effect/reactivity";
 import * as Haptics from "expo-haptics";
 import { T, useGT, useMessages } from "gt-react-native";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import * as Dialog from "../../components/ui/Dialog";
+import { IconButton } from "../../components/ui/IconButton";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { AppText as Text } from "../../components/ui/AppText";
-import { environmentThreadDetails } from "../../state/threads";
+import { orchestrationEnvironment } from "../../state/orchestration";
+import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { SubagentRow } from "./SubagentRow";
 import { useVisibleSecondClock } from "./use-visible-second-clock";
 import { SubagentStopButton } from "./SubagentStopButton";
 import { ThreadWorkflowGroup } from "./ThreadWorkflowGroup";
 import { ScreenContent } from "../../components/ui/ScreenContent";
-import { orderAgentsSheetRows } from "./threadAgentsPresentation";
+import { orderAgentsSheetRows, resolveSubagentRowPresentation } from "./threadAgentsPresentation";
 import { useLinkedThreadReach } from "../../state/linkedThread";
 
 import { useOpenThreadInspector } from "./thread-inspector-navigation";
@@ -62,7 +66,8 @@ export function ThreadAgentsSheet({ route }: StaticScreenProps<AgentsTarget>) {
   const gt = useGT();
   const messages = useMessages();
   const turn = useThreadTurnSubagents(target);
-  const subagents = turn?.subagents ?? [];
+  const allSubagents = turn?.subagents ?? [];
+  const subagents = allSubagents.filter((subagent) => subagent.disposition !== "retired");
   const hasLiveAgent = (turn?.liveCount ?? 0) > 0;
   const workflowGroups = useMemo(
     () =>
@@ -202,7 +207,67 @@ function AgentRow(props: {
     <View className="flex-row items-center">
       {content}
       <SubagentStopButton environmentId={props.environmentId} subagent={subagent} />
+      <SubagentRetireButton environmentId={props.environmentId} subagent={subagent} />
     </View>
+  );
+}
+
+function SubagentRetireButton(props: {
+  readonly environmentId: EnvironmentId;
+  readonly subagent: OrchestrationV2Subagent;
+}) {
+  const gt = useGT();
+  const messages = useMessages();
+  const canRetire = useAtomValue(
+    orchestrationEnvironment.stopWorkflow.permissionAtom(props.environmentId),
+  );
+  const setSubagentDisposition = useAtomCommand(threadEnvironment.setSubagentDisposition);
+  const [retiring, setRetiring] = useState(false);
+
+  if (
+    !canRetire ||
+    props.subagent.origin !== "app_owned" ||
+    props.subagent.disposition !== "kept" ||
+    props.subagent.childThreadId === null ||
+    isOrchestrationV2WorkActive(props.subagent.status)
+  ) {
+    return null;
+  }
+
+  const label = resolveSubagentRowPresentation(props.subagent, false, messages).title;
+  const retire = async () => {
+    setRetiring(true);
+    const result = await setSubagentDisposition({
+      environmentId: props.environmentId,
+      input: {
+        threadId: props.subagent.threadId,
+        taskId: props.subagent.id,
+        disposition: "retired",
+      },
+    }).finally(() => setRetiring(false));
+    if (result._tag === "Failure") {
+      Dialog.alert(gt`Could not retire subagent`);
+    }
+  };
+
+  return (
+    <IconButton
+      icon="archivebox"
+      variant="danger"
+      accessibilityLabel={
+        retiring ? gt`Retiring subagent ${{ label }}` : gt`Retire subagent ${{ label }}`
+      }
+      disabled={retiring}
+      onPress={() =>
+        Dialog.confirm({
+          title: gt`Retire subagent?`,
+          message: gt`Retire ${{ label }} and archive its thread?`,
+          confirmText: gt({ context: "verb, confirm button" })`Retire`,
+          destructive: true,
+          onConfirm: () => void retire(),
+        })
+      }
+    />
   );
 }
 

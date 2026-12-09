@@ -24,6 +24,7 @@ import {
   ProviderTurnId,
   RunId,
   ThreadId,
+  TurnItemId,
   type OrchestrationV2ServerCommand,
   type OrchestrationV2StoredEvent,
   type OrchestrationV2ThreadProjection,
@@ -4517,5 +4518,475 @@ describe("OrchestratorMcpService thread stop", () => {
         assert.deepEqual(yield* interruptMessages(childThreadId), [stop.message]);
       }).pipe(Effect.provide(layerTest));
     }),
+  );
+});
+
+describe("OrchestratorMcpService subagent routing and lifecycle", () => {
+  const codexDriver = ProviderDriverKind.make("codex");
+  const claudeDriver = ProviderDriverKind.make("claudeAgent");
+  const codexId = ProviderInstanceId.make("codex");
+  const claudeId = ProviderInstanceId.make("claudeAgent");
+  const projectId = ProjectId.make("project:subagent-routing");
+  const parentThreadId = ThreadId.make("thread:routing-parent");
+
+  const makeProviders = (): ReadonlyArray<ServerProvider> => [
+    {
+      driver: codexDriver,
+      instanceId: codexId,
+      enabled: true,
+      installed: true,
+      version: "1.0.0",
+      status: "ready",
+      auth: { status: "authenticated" },
+      checkedAt: "2026-01-01T00:00:00.000Z",
+      models: [
+        { slug: "gpt-5.4", name: "GPT-5.4", isCustom: false, capabilities: null },
+        { slug: "gpt-5.4-mini", name: "GPT-5.4 Mini", isCustom: false, capabilities: null },
+      ],
+      slashCommands: [],
+      skills: [],
+    },
+    {
+      driver: claudeDriver,
+      instanceId: claudeId,
+      enabled: true,
+      installed: true,
+      version: "1.0.0",
+      status: "ready",
+      auth: { status: "authenticated" },
+      checkedAt: "2026-01-01T00:00:00.000Z",
+      models: [
+        {
+          slug: "claude-sonnet-4-6",
+          name: "Claude Sonnet 4.6",
+          isCustom: false,
+          capabilities: null,
+        },
+        { slug: "claude-haiku-4-5", name: "Claude Haiku 4.5", isCustom: false, capabilities: null },
+      ],
+      slashCommands: [],
+      skills: [],
+    },
+  ];
+
+  // Completes child turns immediately with a summary echoing prompt + model, while holding parent turns open.
+  const makeRoutingAdapter = (
+    instanceId: ProviderInstanceId,
+    driver: ProviderDriverKind,
+    cwd: string,
+    defaultModel: string,
+  ): ProviderAdapter.ProviderAdapterV2["Service"] => ({
+    instanceId,
+    driver,
+    getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
+    planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
+    openSession: (input) =>
+      Effect.gen(function* () {
+        const now = yield* DateTime.now;
+        const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
+        return {
+          instanceId,
+          driver,
+          providerSessionId: input.providerSessionId,
+          providerSession: {
+            id: input.providerSessionId,
+            driver,
+            providerInstanceId: instanceId,
+            status: "ready",
+            cwd,
+            model: defaultModel,
+            capabilities: CodexProviderCapabilitiesV2,
+            createdAt: now,
+            updatedAt: now,
+            lastError: null,
+          },
+          events: Stream.fromQueue(events),
+          ensureThread: ({ threadId: appThreadId }) =>
+            Effect.succeed({
+              id: ProviderThreadId.make(`provider-thread:${instanceId}:${appThreadId}`),
+              driver,
+              providerInstanceId: instanceId,
+              providerSessionId: input.providerSessionId,
+              appThreadId,
+              ownerNodeId: null,
+              nativeThreadRef: {
+                driver,
+                nativeId: `native:${instanceId}:${appThreadId}`,
+                strength: "strong",
+              },
+              nativeConversationHeadRef: null,
+              status: "idle",
+              firstRunOrdinal: null,
+              lastRunOrdinal: null,
+              handoffIds: [],
+              forkedFrom: null,
+              createdAt: now,
+              updatedAt: now,
+            }),
+          resumeThread: ({ providerThread }) => Effect.succeed(providerThread),
+          startTurn: (turn) =>
+            Effect.gen(function* () {
+              const turnId = ProviderTurnId.make(`provider-turn:${turn.attemptId}`);
+              yield* Queue.offer(events, {
+                type: "provider_turn.updated",
+                driver,
+                providerTurn: {
+                  id: turnId,
+                  providerThreadId: turn.providerThread.id,
+                  nodeId: turn.rootNodeId,
+                  runAttemptId: turn.attemptId,
+                  nativeTurnRef: null,
+                  ordinal: turn.providerTurnOrdinal,
+                  status: "running",
+                  startedAt: now,
+                  completedAt: null,
+                },
+              });
+              if (turn.threadId === parentThreadId) return;
+              yield* Queue.offer(events, {
+                type: "turn_item.updated",
+                driver,
+                turnItem: {
+                  id: TurnItemId.make(`turn-item:${turn.attemptId}:assistant`),
+                  threadId: turn.threadId,
+                  runId: turn.runId,
+                  nodeId: turn.rootNodeId,
+                  providerThreadId: turn.providerThread.id,
+                  providerTurnId: turnId,
+                  nativeItemRef: null,
+                  parentItemId: null,
+                  ordinal: turn.runOrdinal * 100 + 1,
+                  status: "completed",
+                  title: null,
+                  startedAt: now,
+                  completedAt: now,
+                  updatedAt: now,
+                  type: "assistant_message",
+                  messageId: MessageId.make(`assistant:${turn.attemptId}`),
+                  text: `Result from ${instanceId}/${turn.modelSelection.model}: ${turn.message.text}`,
+                  streaming: false,
+                },
+              });
+              yield* Queue.offer(events, {
+                type: "provider_turn.updated",
+                driver,
+                providerTurn: {
+                  id: turnId,
+                  providerThreadId: turn.providerThread.id,
+                  nodeId: turn.rootNodeId,
+                  runAttemptId: turn.attemptId,
+                  nativeTurnRef: null,
+                  ordinal: turn.providerTurnOrdinal,
+                  status: "completed",
+                  startedAt: now,
+                  completedAt: now,
+                },
+              });
+              yield* Queue.offer(events, {
+                type: "turn.terminal",
+                driver,
+                providerThreadId: turn.providerThread.id,
+                providerTurnId: turnId,
+                runOrdinal: turn.runOrdinal,
+                status: "completed",
+                failure: null,
+                threadDisposition: "reusable",
+              });
+            }),
+          steerTurn: () => Effect.die("unused"),
+          interruptTurn: () => Effect.void,
+          respondToRuntimeRequest: () => Effect.die("unused"),
+          readThreadSnapshot: () => Effect.die("unused"),
+          rollbackThread: () => Effect.die("unused"),
+          forkThread: () => Effect.die("unused"),
+        };
+      }),
+  });
+
+  it.live(
+    "resolves per-project routes, keeps and reuses subagents, and archives retired subagents",
+    () =>
+      Effect.gen(function* () {
+        const cwd = yield* checkpointWorkspace("mcp-subagent-routing");
+        const layerAdapters = ProviderAdapterRegistry.layerFromAdapters([
+          makeRoutingAdapter(codexId, codexDriver, cwd, "gpt-5.4"),
+          makeRoutingAdapter(claudeId, claudeDriver, cwd, "claude-sonnet-4-6"),
+        ]);
+        const layerDatabase = SqlitePersistence.layerMemory;
+        const layerSettings = ServerSettings.layerTest({
+          projectSettingsOverrides: {
+            [projectId]: {
+              subagentRoutes: [
+                {
+                  id: "route-review",
+                  name: "Code Review",
+                  description: "Audit changes for bugs and regressions",
+                  providerInstanceId: claudeId,
+                  model: "claude-sonnet-4-6",
+                  enabled: true,
+                },
+                {
+                  id: "route-provider-only",
+                  name: "Claude Auto Model",
+                  description: "Use Claude and let primary pick model",
+                  providerInstanceId: claudeId,
+                  model: null,
+                  enabled: true,
+                },
+                {
+                  id: "route-auto",
+                  name: "Primary Decides",
+                  description: "Primary picks provider and model",
+                  providerInstanceId: null,
+                  model: null,
+                  enabled: true,
+                },
+                {
+                  id: "route-disabled",
+                  name: "Disabled Route",
+                  description: "Disabled route should not be callable",
+                  providerInstanceId: null,
+                  model: null,
+                  enabled: false,
+                },
+              ],
+            },
+          },
+        });
+        const layerOrchestrator = ProviderReplayHarness.layerWithRegistry(
+          { name: "mcp-subagent-routing" },
+          layerAdapters,
+          { databaseLayer: layerDatabase },
+        );
+        const layerThreads = ThreadManagementService.layer.pipe(
+          Layer.provideMerge(layerOrchestrator),
+          Layer.provide(layerSettings),
+          Layer.provide(CommandReceiptStore.layer.pipe(Layer.provide(layerDatabase))),
+        );
+        const layerTest = layerOrchestratorService.pipe(
+          Layer.provideMerge(layerThreads),
+          Layer.provide(
+            Layer.mergeAll(
+              NodeServices.layer,
+              NodeCrypto.layer,
+              layerAdapters,
+              layerSettings,
+              Layer.mock(ProviderRegistry.ProviderRegistry)({
+                getProviders: Effect.succeed(makeProviders()),
+                refreshWorkspaceSnapshot: () => Effect.succeed(makeProviders()),
+              }),
+              Layer.mock(ProjectService.ProjectService)({
+                getById: () => Effect.succeedNone,
+                workspaceScanDirectory: (dir) => Effect.succeed(dir),
+              }),
+              Layer.mock(SecretRequests.SecretRequests)({}),
+              Layer.mock(RemoteDelegation.RemoteDelegation)({}),
+              Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
+            ),
+          ),
+        );
+
+        const scope: McpInvocationScope = {
+          environmentId: EnvironmentId.make("environment:routing"),
+          requestNamespace: "session:routing",
+          thread: {
+            threadId: parentThreadId,
+            providerSessionId: "provider-session:routing",
+            providerInstanceId: codexId,
+            subagent: false,
+          },
+          client: undefined,
+          capabilities: new Set(["orchestration"]),
+          issuedAt: 1,
+        };
+
+        yield* Effect.gen(function* () {
+          const orchestrator = yield* Orchestrator.OrchestratorV2;
+          const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+
+          yield* orchestrator.dispatch({
+            type: "thread.create",
+            commandId: CommandId.make("routing:create-parent"),
+            threadId: parentThreadId,
+            projectId,
+            title: "Parent thread",
+            modelSelection: { instanceId: codexId, model: "gpt-5.4" },
+            runtimeMode: "full-access",
+            interactionMode: "default",
+            branch: null,
+            worktreePath: cwd,
+            createdBy: "user",
+            creationSource: "web",
+          });
+          const parentRunning = yield* orchestrator.streamDomainEvents.pipe(
+            Stream.filter(
+              (event) =>
+                event.type === "provider-turn.updated" &&
+                event.threadId === parentThreadId &&
+                event.payload.status === "running",
+            ),
+            Stream.take(1),
+            Stream.runDrain,
+            Effect.forkScoped,
+          );
+          yield* orchestrator.dispatch({
+            type: "message.dispatch",
+            commandId: CommandId.make("routing:start-parent"),
+            threadId: parentThreadId,
+            messageId: MessageId.make("msg:routing-parent"),
+            text: "Coordinate routed work",
+            attachments: [],
+            dispatchMode: { type: "start_immediately" },
+            createdBy: "user",
+            creationSource: "web",
+          });
+          yield* Fiber.join(parentRunning);
+
+          // 1. capabilities exposes only enabled project routes.
+          const caps = yield* service.capabilities(scope);
+          assert.deepEqual(
+            caps.subagentRoutes?.map((route) => route.name),
+            ["Code Review", "Claude Auto Model", "Primary Decides"],
+          );
+
+          // 2. Unknown or disabled route fails closed with route_not_found.
+          const disabledErr = yield* Effect.flip(
+            service.delegateTask(scope, {
+              task: "Do work",
+              route: "Disabled Route",
+              clientRequestId: "route-disabled-err",
+            }),
+          );
+          assert.equal(disabledErr.code, "route_not_found");
+          assert.include(disabledErr.message, "Code Review");
+
+          // 3. Pinned route overrides target provider & model.
+          const firstDelegated = yield* service.delegateTask(scope, {
+            task: "Review auth diff",
+            route: "code review",
+            mode: "wait",
+            timeoutMs: 10_000,
+            clientRequestId: "route-first",
+          });
+          assert.equal(firstDelegated.status, "completed");
+          assert.equal(firstDelegated.providerInstanceId, claudeId);
+          assert.equal(firstDelegated.model, "claude-sonnet-4-6");
+          assert.equal(firstDelegated.route, "Code Review");
+          assert.isNotNull(firstDelegated.childThreadId);
+          assert.include(firstDelegated.summary ?? "", "claudeAgent/claude-sonnet-4-6");
+
+          // 4. Route with provider pinned + model null lets primary choose model.
+          const providerOnly = yield* service.delegateTask(scope, {
+            task: "Quick scan",
+            route: "Claude Auto Model",
+            target: { model: "claude-haiku-4-5" },
+            mode: "wait",
+            timeoutMs: 10_000,
+            clientRequestId: "route-provider-only",
+          });
+          assert.equal(providerOnly.status, "completed");
+          assert.equal(providerOnly.providerInstanceId, claudeId);
+          assert.equal(providerOnly.model, "claude-haiku-4-5");
+          assert.equal(providerOnly.route, "Claude Auto Model");
+
+          // 5. Route with provider & model null lets primary choose both.
+          const autoDelegated = yield* service.delegateTask(scope, {
+            task: "Fast helper",
+            route: "Primary Decides",
+            target: { providerInstanceId: codexId, model: "gpt-5.4-mini" },
+            mode: "wait",
+            timeoutMs: 10_000,
+            clientRequestId: "route-auto",
+          });
+          assert.equal(autoDelegated.status, "completed");
+          assert.equal(autoDelegated.providerInstanceId, codexId);
+          assert.equal(autoDelegated.model, "gpt-5.4-mini");
+          assert.equal(autoDelegated.route, "Primary Decides");
+
+          // 6. task_lifecycle enforces orchestration capability before allowing keep/retire.
+          const deniedLifecycle = yield* Effect.flip(
+            service.taskLifecycle(
+              { ...scope, capabilities: new Set() },
+              {
+                taskId: firstDelegated.taskId,
+                action: "keep",
+                clientRequestId: "keep-denied",
+              },
+            ),
+          );
+          assert.equal(deniedLifecycle.code, "capability_denied");
+
+          // 7. Keep first subagent -> appears as kept in capabilities & task_status.
+          const kept = yield* service.taskLifecycle(scope, {
+            taskId: firstDelegated.taskId,
+            action: "keep",
+            clientRequestId: "keep-first",
+          });
+          assert.equal(kept.disposition, "kept");
+          assert.equal(kept.archived, false);
+          assert.equal(kept.route, "Code Review");
+
+          const capsAfterKeep = yield* service.capabilities(scope);
+          const keptEntry = capsAfterKeep.reusableSubagents?.find(
+            (entry) => entry.taskId === firstDelegated.taskId,
+          );
+          assert.isDefined(keptEntry);
+          assert.equal(keptEntry?.disposition, "kept");
+          assert.equal(keptEntry?.route, "Code Review");
+
+          // 8. Reuse kept subagent via delegate_task({ reuseTaskId }) -> same child thread, route & updated modes.
+          const reused = yield* service.delegateTask(scope, {
+            reuseTaskId: firstDelegated.taskId,
+            task: "Check edge case too",
+            runtimeMode: "approval-required",
+            interactionMode: "plan",
+            mode: "wait",
+            timeoutMs: 10_000,
+            clientRequestId: "reuse-first",
+          });
+          assert.equal(reused.status, "completed");
+          assert.equal(reused.childThreadId, firstDelegated.childThreadId);
+          assert.equal(reused.route, "Code Review");
+          assert.equal(reused.disposition, "kept");
+          assert.equal(reused.providerInstanceId, claudeId);
+          assert.equal(reused.model, "claude-sonnet-4-6");
+          assert.include(reused.summary ?? "", "Check edge case too");
+          const reusedChild = yield* orchestrator.getThreadProjection(
+            firstDelegated.childThreadId!,
+          );
+          assert.equal(reusedChild.thread.runtimeMode, "approval-required");
+          assert.equal(reusedChild.thread.interactionMode, "plan");
+
+          // 9. Retire subagent -> archives child thread, hides from reusableSubagents, blocks reuse.
+          const retired = yield* service.taskLifecycle(scope, {
+            taskId: reused.taskId,
+            action: "retire",
+            clientRequestId: "retire-first",
+          });
+          assert.equal(retired.disposition, "retired");
+          assert.equal(retired.archived, true);
+
+          const retiredChild = yield* orchestrator.getThreadProjection(
+            firstDelegated.childThreadId!,
+          );
+          assert.isNotNull(retiredChild.thread.archivedAt);
+
+          const capsAfterRetire = yield* service.capabilities(scope);
+          assert.isUndefined(
+            capsAfterRetire.reusableSubagents?.find(
+              (entry) => entry.childThreadId === firstDelegated.childThreadId,
+            ),
+          );
+
+          const reuseAfterRetire = yield* Effect.flip(
+            service.delegateTask(scope, {
+              reuseTaskId: reused.taskId,
+              task: "Should fail",
+              clientRequestId: "reuse-after-retire",
+            }),
+          );
+          assert.equal(reuseAfterRetire.code, "task_not_reusable");
+        }).pipe(Effect.provide(layerTest));
+      }),
   );
 });

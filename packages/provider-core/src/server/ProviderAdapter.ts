@@ -62,6 +62,15 @@ export const ProviderAdapterV2RuntimeWorkspace = Schema.Struct({
 });
 export type ProviderAdapterV2RuntimeWorkspace = typeof ProviderAdapterV2RuntimeWorkspace.Type;
 
+/** Enabled project subagent routes exposed to a primary thread's runtime instructions. */
+export const ProviderAdapterV2SubagentRoute = Schema.Struct({
+  name: Schema.String,
+  description: Schema.String,
+  providerInstanceId: Schema.NullOr(ProviderInstanceId),
+  model: Schema.NullOr(Schema.String),
+});
+export type ProviderAdapterV2SubagentRoute = typeof ProviderAdapterV2SubagentRoute.Type;
+
 export const ProviderAdapterV2RuntimePolicy = Schema.Struct({
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode,
@@ -74,6 +83,7 @@ export const ProviderAdapterV2RuntimePolicy = Schema.Struct({
    */
   maxRuntimeMode: Schema.optional(RuntimeMode),
   workspace: Schema.optional(ProviderAdapterV2RuntimeWorkspace),
+  subagentRoutes: Schema.optional(Schema.Array(ProviderAdapterV2SubagentRoute)),
 });
 export type ProviderAdapterV2RuntimePolicy = typeof ProviderAdapterV2RuntimePolicy.Type;
 

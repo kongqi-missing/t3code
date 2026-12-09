@@ -42,6 +42,13 @@ const handlers = {
       return yield* service.cancelTask(scope, input);
     }),
   ),
+  task_lifecycle: McpToolAccess.actsAsCaller((input) =>
+    Effect.gen(function* () {
+      const scope = yield* McpInvocationContext.McpInvocationContext;
+      const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+      return yield* service.taskLifecycle(scope, input);
+    }),
+  ),
   t3_workflow_stop: McpToolAccess.writesThreads(
     (input) => [input.threadId],
     (input) =>

@@ -1444,6 +1444,13 @@ const SETTINGS_SEARCH_ITEMS = [
     scope: "project-defaults",
   },
   {
+    id: "project-subagent-routes",
+    title: msg("Subagent routing"),
+    to: "/settings/projects",
+    scope: "project-defaults",
+    searchTerms: [msg("subagent route routing delegate model provider dispatch rules")],
+  },
+  {
     id: "project-actions",
     title: msg("Actions"),
     to: "/settings/projects",

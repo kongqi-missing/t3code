@@ -43,7 +43,9 @@ export function deriveThreadTurnSubagents(
     projection.runs.filter((run) => run.status === "rolled_back").map((run) => run.id),
   );
   const eligible = projection.subagents.filter(
-    (subagent) => subagent.runId === null || !rolledBackRunIds.has(subagent.runId),
+    (subagent) =>
+      subagent.disposition !== "retired" &&
+      (subagent.runId === null || !rolledBackRunIds.has(subagent.runId)),
   );
   const [first] = eligible;
   if (first === undefined) return null;
@@ -71,12 +73,32 @@ export function deriveThreadTurnSubagents(
     eligible.some((subagent) => subagent.runId === latestStartedRun.id);
   const runId =
     activeRun?.id ?? (latestStartedRunHasAgents ? latestStartedRun.id : latestUpdated.runId);
+  // Deduplicate kept subagents by child thread so reusing a kept subagent never duplicates rows.
+  const latestKeptIdByChild = new Map<ThreadId, Subagent>();
+  for (const subagent of eligible) {
+    if (subagent.disposition !== "kept" || subagent.childThreadId === null) continue;
+    const existing = latestKeptIdByChild.get(subagent.childThreadId);
+    if (
+      existing === undefined ||
+      orderKey(subagent) > orderKey(existing) ||
+      (orderKey(subagent) === orderKey(existing) && subagent.id.localeCompare(existing.id) > 0)
+    ) {
+      latestKeptIdByChild.set(subagent.childThreadId, subagent);
+    }
+  }
+  const latestKeptIds = new Set([...latestKeptIdByChild.values()].map((subagent) => subagent.id));
+  const isSupersededKept = (subagent: Subagent) =>
+    subagent.disposition === "kept" &&
+    subagent.childThreadId !== null &&
+    !latestKeptIds.has(subagent.id);
   const subagents = copySorted(
     eligible.filter(
       (subagent) =>
-        subagent.runId === runId ||
-        isActiveSubagentStatus(subagent.status) ||
-        subagent.workflow !== undefined,
+        !isSupersededKept(subagent) &&
+        (subagent.runId === runId ||
+          isActiveSubagentStatus(subagent.status) ||
+          subagent.workflow !== undefined ||
+          latestKeptIds.has(subagent.id)),
     ),
     (left, right) => orderKey(left) - orderKey(right) || left.id.localeCompare(right.id),
   );
@@ -103,12 +125,14 @@ export function resolveSubagentPillSegment(
   resolve: M = mFallback,
 ): SubagentPillSegment | null {
   if (turn === null) return null;
-  // Finished agents stay reachable until a later turn replaces them; workflows always stay reachable.
+  // Finished agents stay reachable until a later turn replaces them; workflows and kept agents stay reachable.
   if (
     !turn.turnActive &&
     !turn.latestTurn &&
     turn.liveCount === 0 &&
-    !turn.subagents.some((subagent) => subagent.workflow !== undefined)
+    !turn.subagents.some(
+      (subagent) => subagent.workflow !== undefined || subagent.disposition === "kept",
+    )
   ) {
     return null;
   }

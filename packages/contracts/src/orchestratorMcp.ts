@@ -41,6 +41,7 @@ import {
   OrchestrationV2CreationSource,
   OrchestrationV2DelegatedFrom,
   OrchestrationV2RunStatus,
+  OrchestrationV2SubagentDisposition,
   OrchestrationV2TurnItemStatus,
 } from "./orchestrationV2.ts";
 import { ProviderOptionSelection, ProviderOptionSelectionValue } from "./model.ts";
@@ -172,6 +173,17 @@ export type OrchestratorMcpTerminalDelegatedTaskStatus =
 
 export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
   task: OrchestratorMcpPrompt,
+  route: Schema.optional(
+    TrimmedNonEmptyString.annotate({
+      description:
+        "Project route name from `<subagent_routes>` or `orchestrator_capabilities`. Route-pinned provider/model take precedence.",
+    }),
+  ),
+  reuseTaskId: Schema.optional(
+    NodeId.annotate({
+      description: "Finished non-retired `taskId` from this thread to continue with prior context.",
+    }),
+  ),
   // Some providers send the whole target object as JSON text.
   target: Schema.optional(
     Schema.Union([OrchestratorMcpTarget, Schema.fromJsonString(OrchestratorMcpTarget)]),
@@ -239,6 +251,8 @@ export const OrchestratorMcpDelegateTaskResult = Schema.Struct({
   latestTerminalResultContextTransferId: Schema.NullOr(ContextTransferId),
   providerInstanceId: ProviderInstanceId,
   model: Schema.NullOr(Schema.String),
+  route: Schema.optional(TrimmedNonEmptyString),
+  disposition: Schema.optional(OrchestrationV2SubagentDisposition),
   executedModel: Schema.optional(OrchestratorMcpExecutedModel),
   options: Schema.optional(Schema.Array(ProviderOptionSelection)),
   summary: Schema.NullOr(Schema.String),
@@ -276,6 +290,25 @@ export const OrchestratorMcpTaskCancelResult = Schema.Struct({
   status: Schema.Literals(["cancel_requested", "completed", "failed", "cancelled", "interrupted"]),
 });
 export type OrchestratorMcpTaskCancelResult = typeof OrchestratorMcpTaskCancelResult.Type;
+
+export const OrchestratorMcpTaskLifecycleInput = Schema.Struct({
+  taskId: NodeId,
+  action: Schema.Literals(["keep", "retire"]).annotate({
+    description:
+      "'keep' retains a finished subagent for reuse; 'retire' archives and deactivates it.",
+  }),
+  clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
+});
+export type OrchestratorMcpTaskLifecycleInput = typeof OrchestratorMcpTaskLifecycleInput.Type;
+
+export const OrchestratorMcpTaskLifecycleResult = Schema.Struct({
+  taskId: NodeId,
+  childThreadId: Schema.NullOr(ThreadId),
+  route: Schema.optional(TrimmedNonEmptyString),
+  disposition: OrchestrationV2SubagentDisposition,
+  archived: Schema.Boolean,
+});
+export type OrchestratorMcpTaskLifecycleResult = typeof OrchestratorMcpTaskLifecycleResult.Type;
 
 export const OrchestratorMcpCreateThreadRequest = Schema.Struct({
   prompt: Schema.optional(OrchestratorMcpPrompt),
@@ -801,6 +834,28 @@ export const OrchestratorMcpEnvironmentLinksResult = Schema.Struct({
 export type OrchestratorMcpEnvironmentLinksResult =
   typeof OrchestratorMcpEnvironmentLinksResult.Type;
 
+export const OrchestratorMcpSubagentRoute = Schema.Struct({
+  name: TrimmedNonEmptyString,
+  description: TrimmedNonEmptyString,
+  providerInstanceId: Schema.NullOr(ProviderInstanceId),
+  model: Schema.NullOr(TrimmedNonEmptyString),
+  options: Schema.optional(Schema.Array(ProviderOptionSelection)),
+});
+export type OrchestratorMcpSubagentRoute = typeof OrchestratorMcpSubagentRoute.Type;
+
+export const OrchestratorMcpReusableSubagent = Schema.Struct({
+  taskId: NodeId,
+  childThreadId: ThreadId,
+  title: Schema.NullOr(Schema.String),
+  route: Schema.optional(TrimmedNonEmptyString),
+  providerInstanceId: ProviderInstanceId,
+  model: Schema.NullOr(Schema.String),
+  status: OrchestratorMcpTerminalDelegatedTaskStatus,
+  disposition: Schema.optional(OrchestrationV2SubagentDisposition),
+  completedAt: Schema.NullOr(IsoDateTime),
+});
+export type OrchestratorMcpReusableSubagent = typeof OrchestratorMcpReusableSubagent.Type;
+
 export const OrchestratorMcpCapabilitiesResult = Schema.Struct({
   parentThreadId: Schema.NullOr(ThreadId),
   inheritedProviderInstanceId: Schema.NullOr(ProviderInstanceId),
@@ -809,6 +864,8 @@ export const OrchestratorMcpCapabilitiesResult = Schema.Struct({
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode,
   providers: Schema.Array(OrchestratorMcpProviderCapability),
+  subagentRoutes: Schema.optional(Schema.Array(OrchestratorMcpSubagentRoute)),
+  reusableSubagents: Schema.optional(Schema.Array(OrchestratorMcpReusableSubagent)),
   features: Schema.Struct({
     appOwnedSubagents: Schema.Boolean,
     asyncPolling: Schema.Boolean,
@@ -1097,6 +1154,8 @@ export class OrchestratorMcpFailure extends Schema.TaggedError<OrchestratorMcpFa
       "interaction_mode_escalation_denied",
       "task_not_found",
       "task_not_cancellable",
+      "route_not_found",
+      "task_not_reusable",
       "thread_not_found",
       "run_not_found",
       "thread_not_sendable",

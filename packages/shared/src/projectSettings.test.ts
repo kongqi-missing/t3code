@@ -1,9 +1,13 @@
 import {
   DEFAULT_SERVER_SETTINGS,
+  findEnabledSubagentRoute,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
+  SubagentRoute,
+  SubagentRoutes,
 } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 import { createModelSelection } from "./model.ts";
 import {
@@ -363,5 +367,99 @@ describe("resolveWorktreeCleanup", () => {
       resolveWorktreeCleanup(applyServerSettingsPatch(edited, { worktreeCleanup: null }), null)
         .worktreeAfterDays,
     ).toBe(8);
+  });
+});
+
+describe("project-scoped subagentRoutes", () => {
+  const decodeRoute = Schema.decodeUnknownSync(SubagentRoute);
+  const decodeRoutes = Schema.decodeUnknownSync(SubagentRoutes);
+
+  it("validates route schemas and rejects pinning a model without a provider or duplicate names", () => {
+    const autoRoute = decodeRoute({
+      id: "route-auto",
+      name: "Research",
+      description: "Read-only exploration",
+      providerInstanceId: null,
+      model: null,
+      enabled: true,
+    });
+    expect(autoRoute.providerInstanceId).toBeNull();
+    expect(autoRoute.model).toBeNull();
+
+    expect(() =>
+      decodeRoute({
+        id: "route-bad",
+        name: "Bad",
+        description: "Invalid model without provider",
+        providerInstanceId: null,
+        model: "gpt-5.4",
+        enabled: true,
+      }),
+    ).toThrow();
+
+    expect(() =>
+      decodeRoutes([
+        autoRoute,
+        {
+          id: "route-dup",
+          name: " research ",
+          description: "Case-insensitive duplicate",
+          providerInstanceId: null,
+          model: null,
+          enabled: true,
+        },
+      ]),
+    ).toThrow();
+  });
+
+  it("resolves per-project subagent routes independently from global defaults and other projects", () => {
+    const globalRoute = decodeRoute({
+      id: "global-review",
+      name: "Code Review",
+      description: "Default reviewer",
+      providerInstanceId: ProviderInstanceId.make("codex"),
+      model: "gpt-5.4",
+      enabled: true,
+    });
+    const projectRoute = decodeRoute({
+      id: "proj-frontend",
+      name: "Frontend UI",
+      description: "React components and styling",
+      providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+      model: null,
+      enabled: true,
+    });
+    const disabledRoute = decodeRoute({
+      id: "proj-disabled",
+      name: "Disabled Route",
+      description: "Not active",
+      providerInstanceId: null,
+      model: null,
+      enabled: false,
+    });
+
+    const settings = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      subagentRoutes: [globalRoute],
+      projectSettingsOverrides: {
+        [projectId]: {
+          subagentRoutes: [projectRoute, disabledRoute],
+        },
+      },
+    });
+
+    const resolvedA = resolveProjectSettings(settings, projectId);
+    const resolvedB = resolveProjectSettings(settings, otherProjectId);
+
+    expect(resolvedA.sources.subagentRoutes).toBe("project");
+    expect(resolvedA.settings.subagentRoutes).toEqual([projectRoute, disabledRoute]);
+    expect(findEnabledSubagentRoute(resolvedA.settings.subagentRoutes, "frontend ui")).toEqual(
+      projectRoute,
+    );
+    expect(
+      findEnabledSubagentRoute(resolvedA.settings.subagentRoutes, "Disabled Route"),
+    ).toBeUndefined();
+
+    expect(resolvedB.sources.subagentRoutes).toBe("environment");
+    expect(resolvedB.settings.subagentRoutes).toEqual([globalRoute]);
   });
 });

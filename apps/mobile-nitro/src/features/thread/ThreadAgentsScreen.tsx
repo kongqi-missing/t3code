@@ -171,6 +171,69 @@ function StopButton(props: { readonly environmentId: EnvironmentId; readonly sub
   );
 }
 
+function RetireButton(props: {
+  readonly environmentId: EnvironmentId;
+  readonly subagent: Subagent;
+}) {
+  const theme = useTheme();
+  const m = useMessages();
+  const canRetire = useAtomValue(
+    orchestrationEnvironment.stopWorkflow.permissionAtom(props.environmentId),
+  );
+  const [retiring, setRetiring] = useState(false);
+  if (
+    !canRetire ||
+    props.subagent.origin !== "app_owned" ||
+    props.subagent.disposition !== "kept" ||
+    props.subagent.childThreadId === null ||
+    isActiveSubagentStatus(props.subagent.status)
+  ) {
+    return null;
+  }
+  const label = agentTitle(props.subagent, m);
+  const retire = async () => {
+    const confirmed = await confirmAction({
+      title: m(msg("Retire subagent?")),
+      message: m(msg`Retire ${{ label }} and archive its thread?`),
+      actionTitle: m(msg({ context: "verb, confirm button" })`Retire`),
+      destructive: true,
+    });
+    if (!confirmed) return;
+    setRetiring(true);
+    const result = await runAtomCommand(appAtomRegistry, threadEnvironment.setSubagentDisposition, {
+      environmentId: props.environmentId,
+      input: {
+        threadId: props.subagent.threadId,
+        taskId: props.subagent.id,
+        disposition: "retired",
+      },
+    });
+    setRetiring(false);
+    if (result._tag === "Failure") {
+      void showAlert(mNow(msg("Could not retire subagent")), "");
+    }
+  };
+  return (
+    <Pressable
+      onPress={() => {
+        if (!retiring) void retire();
+      }}
+      layout={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
+    >
+      <View
+        layout={{ width: 32, height: 32, alignItems: "center", justifyContent: "center" }}
+        style={{
+          background: theme.dangerBackground,
+          cornerRadius: 16,
+          opacity: retiring ? 0.4 : 1,
+        }}
+      >
+        <Icon name="archivebox" size={12} color={theme.danger} />
+      </View>
+    </Pressable>
+  );
+}
+
 function AgentRow(props: {
   readonly environmentId: EnvironmentId;
   readonly subagent: Subagent;
@@ -205,6 +268,22 @@ function AgentRow(props: {
           <Text fontSize={12} fontWeight="medium" color={color}>
             {summarizeSubagentStatuses([subagent.status], m)}
           </Text>
+          {subagent.routeName === undefined ? null : (
+            <Text
+              fontSize={12}
+              color={theme.muted}
+              numberOfLines={1}
+              iosRenderer="label"
+              layout={{ flexShrink: 1 }}
+            >
+              {subagent.routeName}
+            </Text>
+          )}
+          {subagent.disposition === "kept" ? (
+            <Text fontSize={12} fontWeight="medium" color={theme.muted}>
+              {m(msg({ context: "subagent lifecycle badge" })`Kept`)}
+            </Text>
+          ) : null}
           {subagent.remoteChild === undefined ? null : (
             <Text
               fontSize={12}
@@ -249,6 +328,7 @@ function AgentRow(props: {
           )}
         </View>
         <StopButton environmentId={props.environmentId} subagent={subagent} />
+        <RetireButton environmentId={props.environmentId} subagent={subagent} />
       </View>
       <View layout={{ height: 1 }} style={{ background: theme.border }} />
     </View>
@@ -275,7 +355,10 @@ export function ThreadAgentsScreen(props?: { readonly inspector?: ThreadAgentsIn
     threadId,
   }));
   const turn = useAtomValue(environmentThreadDetails.turnSubagentsAtom(threadRef));
-  const subagents = turn?.subagents ?? [];
+  const subagents = useMemo(
+    () => (turn?.subagents ?? []).filter((subagent) => subagent.disposition !== "retired"),
+    [turn?.subagents],
+  );
   const workflowGroups = useMemo(
     () =>
       new Map(
@@ -392,7 +475,10 @@ export function ThreadInlineWorkflowCards(props: { readonly threadRef: ScopedThr
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
   const openInspectorPreview = useThreadInspectorPreviewOpener();
   const turn = useAtomValue(environmentThreadDetails.turnSubagentsAtom(props.threadRef));
-  const subagents = turn?.subagents ?? [];
+  const subagents = useMemo(
+    () => (turn?.subagents ?? []).filter((subagent) => subagent.disposition !== "retired"),
+    [turn?.subagents],
+  );
   const workflowEntries = useMemo(() => {
     const groups = new Map(
       deriveWorkflowGroups(projectedSubagentsToRuntime(subagents), m).map((group) => [

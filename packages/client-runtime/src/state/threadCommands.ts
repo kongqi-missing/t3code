@@ -39,6 +39,7 @@ import {
   deleteThread,
   editQueuedRun,
   interruptThreadTurn,
+  setSubagentDisposition,
   forkSideChat,
   forkThreadFromRun,
   markThreadUnread,
@@ -444,6 +445,12 @@ export function createThreadEnvironmentAtoms<R, E>(
     interruptTurn: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:interrupt-turn",
       execute: interruptTurn,
+      scheduler,
+      concurrency,
+    }),
+    setSubagentDisposition: createEnvironmentCommand(runtime, {
+      label: "environment-data:commands:thread:set-subagent-disposition",
+      execute: setSubagentDisposition,
       scheduler,
       concurrency,
     }),

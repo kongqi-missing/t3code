@@ -16,6 +16,7 @@ import {
   type OrchestrationV2Command,
   type OrchestrationV2CreationSource,
   type OrchestrationV2GetThreadProjectionInput,
+  type OrchestrationV2SubagentDisposition,
   type PlanId,
   type ProjectId,
   type ProjectIconOverride,
@@ -980,6 +981,24 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
     maxResends,
   );
 });
+
+export interface SetSubagentDispositionInput extends CommandMetadata {
+  readonly threadId: ThreadId;
+  readonly taskId: NodeId;
+  readonly disposition: OrchestrationV2SubagentDisposition;
+}
+
+export const setSubagentDisposition = Effect.fn("EnvironmentCommands.setSubagentDisposition")(
+  function* (input: SetSubagentDispositionInput) {
+    return yield* dispatch({
+      type: "delegated_task.disposition",
+      commandId: yield* allocateCommandId(input),
+      parentThreadId: input.threadId,
+      taskId: input.taskId,
+      disposition: input.disposition,
+    });
+  },
+);
 
 export const interruptThreadTurn = Effect.fn("EnvironmentCommands.interruptThreadTurn")(function* (
   input: InterruptThreadTurnInput,

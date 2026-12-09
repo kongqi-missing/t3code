@@ -25,6 +25,8 @@ import {
   OrchestratorMcpScheduleTaskResult,
   OrchestratorMcpTaskCancelInput,
   OrchestratorMcpTaskCancelResult,
+  OrchestratorMcpTaskLifecycleInput,
+  OrchestratorMcpTaskLifecycleResult,
   OrchestratorMcpTaskStatusInput,
   OrchestratorMcpThreadInterruptInput,
   OrchestratorMcpThreadInterruptResult,
@@ -91,7 +93,7 @@ const OrchestratorCapabilitiesTool = Tool.make("orchestrator_capabilities", {
 
 const DelegateTaskTool = Tool.make("delegate_task", {
   description:
-    "Start one child agent with only `task`. No parent history. Separate checkout or PR per child: `isolation:'worktree'`. Keep `taskId` for `task_status` and `task_cancel`. No secrets in `task`.",
+    "Start or reuse one child agent with `task`. Pass `route` for a project route, or `reuseTaskId` to continue a finished non-retired subagent with its prior context. Separate checkout: `isolation:'worktree'`. Keep `taskId` for `task_status`, `task_lifecycle`, and `task_cancel`. No secrets in `task`.",
   parameters: OrchestratorMcpDelegateTaskInput,
   success: OrchestratorMcpDelegateTaskResult,
   failure: OrchestratorMcpFailure,
@@ -129,6 +131,20 @@ const TaskCancelTool = Tool.make("task_cancel", {
 })
   .annotate(Tool.Title, "Cancel delegated task")
   .annotate(Tool.Destructive, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
+const TaskLifecycleTool = Tool.make("task_lifecycle", {
+  description:
+    "Set a finished delegated subagent's lifecycle by `taskId`: `action:'keep'` retains it for later reuse via `delegate_task.reuseTaskId`; `action:'retire'` archives and deactivates it.",
+  parameters: OrchestratorMcpTaskLifecycleInput,
+  success: OrchestratorMcpTaskLifecycleResult,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies,
+})
+  .annotate(Tool.Title, "Keep or retire delegated subagent")
+  .annotate(Tool.Destructive, true)
+  .annotate(Tool.Idempotent, true)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const WorkflowStopTool = Tool.make("t3_workflow_stop", {
@@ -386,6 +402,7 @@ export const OrchestratorToolkit = Toolkit.make(
   DelegateTaskTool,
   TaskStatusTool,
   TaskCancelTool,
+  TaskLifecycleTool,
   WorkflowStopTool,
   BackgroundWaitTool,
   ScheduleTaskTool,

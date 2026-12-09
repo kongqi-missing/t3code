@@ -31,6 +31,8 @@ type SubagentRowSubagent = Pick<
   | "driver"
   | "providerInstanceId"
   | "title"
+  | "routeName"
+  | "disposition"
   | "prompt"
   | "status"
   | "progress"
@@ -81,6 +83,11 @@ export function SubagentRow(props: {
             >
               {presentation.statusLabel}
             </Text>
+            {props.subagent.disposition === "kept" ? (
+              <Text className="shrink-0 text-xs font-t3-medium text-foreground-muted">
+                · <T>Kept</T>
+              </Text>
+            ) : null}
             {presentation.runsOn !== null ? (
               <Text numberOfLines={1} className="shrink text-xs text-foreground-muted">
                 <T>
@@ -180,6 +187,7 @@ function SubagentMetadata(props: {
         <ProviderIcon provider={driver} iconUrl={provider?.iconUrl} size={12} />
       )}
       <Text className="min-w-0 shrink text-xs text-foreground-muted" numberOfLines={1}>
+        {subagent.routeName ? `${subagent.routeName} · ` : ""}
         {provider ? `${resolveProviderInstanceDisplayName(provider)} · ` : ""}
         {modelLabel}
         {effort ? ` · ${effort}` : ""}

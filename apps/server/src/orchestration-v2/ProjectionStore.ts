@@ -1145,14 +1145,24 @@ function preserveRunRecordedFields(
   };
 }
 
-function preserveCompletionDelivery(
+function preserveSubagentFields(
   current: OrchestrationV2Subagent | undefined,
   next: OrchestrationV2Subagent,
 ): OrchestrationV2Subagent {
-  if (next.completionDelivery !== undefined || current?.completionDelivery === undefined) {
+  if (current === undefined) return next;
+  const keepCompletionDelivery =
+    next.completionDelivery === undefined && current.completionDelivery !== undefined;
+  const keepRouteName = next.routeName === undefined && current.routeName !== undefined;
+  const keepDisposition = next.disposition === undefined && current.disposition !== undefined;
+  if (!keepCompletionDelivery && !keepRouteName && !keepDisposition) {
     return next;
   }
-  return { ...next, completionDelivery: current.completionDelivery };
+  return {
+    ...next,
+    ...(keepCompletionDelivery ? { completionDelivery: current.completionDelivery } : {}),
+    ...(keepRouteName ? { routeName: current.routeName } : {}),
+    ...(keepDisposition ? { disposition: current.disposition } : {}),
+  };
 }
 
 export function emptyProjection<
@@ -1293,7 +1303,7 @@ export function applyToProjection(
         ...base,
         subagents: upsertById(
           base.subagents,
-          preserveCompletionDelivery(
+          preserveSubagentFields(
             base.subagents.find((task) => task.id === event.payload.id),
             event.payload,
           ),
@@ -3156,6 +3166,74 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                   orchestration_v2_projection_subagents.completion_delivery_state
                 ),
                 payload_json = CASE
+                  WHEN json_type(excluded.payload_json, '$.disposition') IS NULL
+                    AND json_type(orchestration_v2_projection_subagents.payload_json, '$.disposition') IS NOT NULL
+                  THEN json_set(
+                    CASE
+                      WHEN json_type(excluded.payload_json, '$.routeName') IS NULL
+                        AND json_type(orchestration_v2_projection_subagents.payload_json, '$.routeName') IS NOT NULL
+                      THEN json_set(
+                        CASE
+                          WHEN json_type(excluded.payload_json, '$.completionDelivery') IS NULL
+                            AND json_type(orchestration_v2_projection_subagents.payload_json, '$.completionDelivery') IS NOT NULL
+                          THEN json_set(
+                            excluded.payload_json,
+                            '$.completionDelivery',
+                            json_extract(
+                              orchestration_v2_projection_subagents.payload_json,
+                              '$.completionDelivery'
+                            )
+                          )
+                          ELSE excluded.payload_json
+                        END,
+                        '$.routeName',
+                        json_extract(
+                          orchestration_v2_projection_subagents.payload_json,
+                          '$.routeName'
+                        )
+                      )
+                      ELSE CASE
+                        WHEN json_type(excluded.payload_json, '$.completionDelivery') IS NULL
+                          AND json_type(orchestration_v2_projection_subagents.payload_json, '$.completionDelivery') IS NOT NULL
+                        THEN json_set(
+                          excluded.payload_json,
+                          '$.completionDelivery',
+                          json_extract(
+                            orchestration_v2_projection_subagents.payload_json,
+                            '$.completionDelivery'
+                          )
+                        )
+                        ELSE excluded.payload_json
+                      END
+                    END,
+                    '$.disposition',
+                    json_extract(
+                      orchestration_v2_projection_subagents.payload_json,
+                      '$.disposition'
+                    )
+                  )
+                  WHEN json_type(excluded.payload_json, '$.routeName') IS NULL
+                    AND json_type(orchestration_v2_projection_subagents.payload_json, '$.routeName') IS NOT NULL
+                  THEN json_set(
+                    CASE
+                      WHEN json_type(excluded.payload_json, '$.completionDelivery') IS NULL
+                        AND json_type(orchestration_v2_projection_subagents.payload_json, '$.completionDelivery') IS NOT NULL
+                      THEN json_set(
+                        excluded.payload_json,
+                        '$.completionDelivery',
+                        json_extract(
+                          orchestration_v2_projection_subagents.payload_json,
+                          '$.completionDelivery'
+                        )
+                      )
+                      ELSE excluded.payload_json
+                    END,
+                    '$.routeName',
+                    json_extract(
+                      orchestration_v2_projection_subagents.payload_json,
+                      '$.routeName'
+                    )
+                  )
                   WHEN json_type(excluded.payload_json, '$.completionDelivery') IS NULL
                     AND json_type(orchestration_v2_projection_subagents.payload_json, '$.completionDelivery') IS NOT NULL
                   THEN json_set(
@@ -5171,6 +5249,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             SELECT payload_json FROM orchestration_v2_projection_subagents
             WHERE thread_id = ${threadId}
               AND (status IN ('pending','starting','running','waiting','idle')
+                OR json_extract(payload_json, '$.disposition') = 'kept'
                 OR run_id IN (SELECT value FROM json_each(${cohortRunIds}))
                 OR parent_node_id IN (SELECT value FROM json_each(${cohortNodeIds})))
             ORDER BY COALESCE(started_at, ''), subagent_id ASC

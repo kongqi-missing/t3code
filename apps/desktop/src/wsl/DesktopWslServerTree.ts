@@ -100,7 +100,14 @@ export const make = Effect.gen(function* () {
   const join = environment.path.join;
 
   const serverRoot = environment.serverRoot;
-  const needsExtraction = environment.isPackaged && environment.platform === "win32";
+  // Only packaged .asar archives need extraction; a plain directory override mounts directly in WSL.
+  const needsExtraction =
+    environment.isPackaged &&
+    environment.platform === "win32" &&
+    serverRoot
+      .replace(/[\\/]+$/, "")
+      .toLowerCase()
+      .endsWith(".asar");
   const treeRoot = join(environment.stateDir, "wsl-server-tree");
   const version = environment.appVersion;
   const versionDir = join(treeRoot, version);

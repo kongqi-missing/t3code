@@ -11,10 +11,15 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { afterAll, expect } from "vite-plus/test";
 import * as NodeChildProcess from "node:child_process";
 
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { ManagedPolicyFileError } from "@t3tools/shared/managedPolicyFile";
+import * as DesktopConfig from "../app/DesktopConfig.ts";
+import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as DesktopManagedPolicy from "../app/DesktopManagedPolicy.ts";
 import {
   buildWslRuntimeInstallScript,
+  DesktopWslEnvironment,
+  layer as desktopWslEnvironmentLayer,
   makeIsAvailable,
   buildWslRuntimePruneScript,
   buildWslRuntimeProbeScript,
@@ -253,6 +258,40 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
 
     expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
   });
+
+  it("preserves stdin, login env, and exit code when .bash_profile and BASH_ENV drain stdin", () => {
+    const result = runShell(
+      [
+        "set -eu",
+        "work=$(mktemp -d)",
+        "trap 'rm -rf \"$work\"' EXIT",
+        'home="$work/home"',
+        'mkdir -p "$home"',
+        "cat <<'EOF' > \"$home/bash_env.sh\"",
+        "cat >/dev/null",
+        "EOF",
+        "cat <<'EOF' > \"$home/.bash_profile\"",
+        "cat >/dev/null",
+        "export FROM_LOGIN_PROFILE=loaded",
+        'export BASH_ENV="$HOME/bash_env.sh"',
+        "EOF",
+        "set +e",
+        "out=$(HOME=\"$home\" sh -c \"exec 9<&0 </dev/null && exec bash -l -c 'unset BASH_ENV; exec bash -s <&9 9<&-'\" <<'SCRIPT'",
+        'printf "env:%s\\n" "${FROM_LOGIN_PROFILE:-missing}"',
+        'printf "bash_env:%s\\n" "${BASH_ENV:-unset}"',
+        "exit 42",
+        "SCRIPT",
+        ")",
+        "rc=$?",
+        "set -e",
+        'test "$rc" -eq 42',
+        'printf "%s\\n" "$out" | grep -qx "env:loaded"',
+        'printf "%s\\n" "$out" | grep -qx "bash_env:unset"',
+      ].join("\n"),
+    );
+
+    expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+  });
 });
 
 // Path.layer joins with POSIX separators here, so the test windir is a POSIX path.
@@ -373,6 +412,101 @@ describe("windowsToWslPathImpl", () => {
         "wslpath",
         "-u",
         "C:/a$b & c;(d)",
+      ]);
+    }),
+  );
+});
+
+describe("ensureNodePty", () => {
+  it.effect("isolates stdin on FD 9 while bash -l initializes", () =>
+    Effect.gen(function* () {
+      const spawned: Array<ChildProcess.Command> = [];
+      const stdout = Stream.encodeText(
+        Stream.make(
+          [
+            "nodePath:/home/user/.nvm/versions/node/v26.13.0/bin/node",
+            "nodeVersion:26.13.0",
+            "resolvedPath:/home/user/.nvm/versions/node/v26.13.0/bin:/usr/bin",
+            "t3Home:",
+          ].join("\n") + "\n",
+        ),
+      );
+      const spawner = ChildProcessSpawner.make((command) => {
+        spawned.push(command);
+        return Effect.succeed(
+          ChildProcessSpawner.makeHandle({
+            pid: ChildProcessSpawner.ProcessId(1),
+            stdout,
+            stderr: Stream.empty,
+            all: stdout,
+            exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
+            exitStatus: Effect.succeed({ _tag: "Exited", code: ChildProcessSpawner.ExitCode(0) }),
+            isRunning: Effect.succeed(false),
+            kill: () => Effect.void,
+            stdin: Sink.drain,
+            getInputFd: () => Sink.drain,
+            getOutputFd: () => Stream.empty,
+            unref: Effect.succeed(Effect.void),
+          }),
+        );
+      });
+
+      const result = yield* Effect.gen(function* () {
+        const wsl = yield* DesktopWslEnvironment;
+        return yield* wsl.ensureNodePty("Ubuntu", "/mnt/c/repo");
+      }).pipe(
+        Effect.provide(
+          desktopWslEnvironmentLayer.pipe(
+            Layer.provide(
+              Layer.mergeAll(
+                DesktopEnvironment.layer({
+                  dirname: "/repo/apps/desktop/src",
+                  homeDirectory: "/tmp/t3-wsl-env-test",
+                  platform: "win32",
+                  processArch: "x64",
+                  appVersion: "1.2.3",
+                  appPath: "/repo",
+                  isPackaged: true,
+                  resourcesPath: "/repo/resources",
+                  runningUnderArm64Translation: false,
+                }).pipe(
+                  Layer.provide(
+                    Layer.mergeAll(
+                      NodeServices.layer,
+                      DesktopConfig.layerTest({
+                        T3CODE_HOME: "/tmp/t3-wsl-env-test",
+                        T3CODE_MODE: "desktop",
+                      }),
+                    ),
+                  ),
+                ),
+                DesktopManagedPolicy.layerTest(),
+                Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, spawner),
+                Layer.succeed(
+                  FileSystem.FileSystem,
+                  FileSystem.makeNoop({ exists: () => Effect.succeed(true) }),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      assert.isTrue(result.ok);
+      const wslCommands = spawned.filter(
+        (command) => command._tag === "StandardCommand" && command.command === "wsl.exe",
+      );
+      assert.lengthOf(wslCommands, 1);
+      const [command] = wslCommands;
+      assert(command?._tag === "StandardCommand");
+      assert.strictEqual(command.command, "wsl.exe");
+      assert.deepStrictEqual(command.args, [
+        "-d",
+        "Ubuntu",
+        "--exec",
+        "sh",
+        "-c",
+        "exec 9<&0 </dev/null && exec bash -l -c 'unset BASH_ENV; exec bash -s <&9 9<&-'",
       ]);
     }),
   );

@@ -642,9 +642,11 @@ const resolveWslStartConfig = Effect.fn("desktop.backendConfiguration.resolveWsl
     WSL_RUNTIME_ARCHIVE_HASH_NAME,
   );
 
-  const hasArchive = environment.isPackaged
-    ? yield* fileSystem.exists(archivePath).pipe(Effect.orElseSucceed(() => false))
-    : false;
+  const usesCustomServerRoot = Option.isSome(environment.serverRootOverride);
+  const hasArchive =
+    environment.isPackaged && !usesCustomServerRoot
+      ? yield* fileSystem.exists(archivePath).pipe(Effect.orElseSucceed(() => false))
+      : false;
   const archiveHash = hasArchive
     ? yield* fileSystem.readFileString(archiveHashPath).pipe(
         Effect.map(parseWslRuntimeArchiveHash),
@@ -668,7 +670,7 @@ const resolveWslStartConfig = Effect.fn("desktop.backendConfiguration.resolveWsl
             runtimeId: `sha256-${archiveHash}`,
             sha256: archiveHash,
           },
-    allowBuild: !environment.isPackaged,
+    allowBuild: !environment.isPackaged || usesCustomServerRoot,
   });
 
   // Pin the preflight distro so a default change cannot race backend startup.

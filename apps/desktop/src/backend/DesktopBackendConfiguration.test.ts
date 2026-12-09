@@ -68,6 +68,7 @@ function layerEnvironment(
     readonly devServerUrl?: string;
     readonly platform?: NodeJS.Platform;
     readonly resourcesPath?: string;
+    readonly serverRootOverride?: string;
     readonly appVersion?: string;
     readonly processArch?: NodeJS.Architecture;
     readonly otlpTracesUrl?: string;
@@ -95,6 +96,9 @@ function layerEnvironment(
           T3CODE_PORT: "9999",
           T3CODE_MODE: "desktop",
           T3CODE_DESKTOP_LAN_HOST: "192.168.1.50",
+          ...(options?.serverRootOverride === undefined
+            ? {}
+            : { T3CODE_DESKTOP_SERVER_ROOT: options.serverRootOverride }),
           VITE_DEV_SERVER_URL: options?.devServerUrl,
           T3CODE_OTLP_TRACES_URL: options?.otlpTracesUrl,
           T3CODE_OTLP_METRICS_URL: options?.otlpMetricsUrl,
@@ -153,6 +157,7 @@ const withPackagedWslHarness = <A, E, R>(
     readonly forbidFallback?: string;
     readonly cleanupLegacy?: Effect.Effect<void>;
     readonly forbidCleanup?: string;
+    readonly serverRootOverride?: (baseDir: string) => string;
   },
   effect: (
     context: PackagedWslHarnessContext,
@@ -220,6 +225,9 @@ const withPackagedWslHarness = <A, E, R>(
               appPath: baseDir,
               platform: "win32",
               resourcesPath: baseDir,
+              ...(input.serverRootOverride === undefined
+                ? {}
+                : { serverRootOverride: input.serverRootOverride(baseDir) }),
             }),
           ),
         ),
@@ -673,4 +681,50 @@ describe("DesktopBackendConfiguration", () => {
       await runtime.dispose();
     }
   });
+
+  it.effect(
+    "skips packaged WSL runtime archive when T3CODE_DESKTOP_SERVER_ROOT overrides serverRoot",
+    () => {
+      let observedAllowBuild: boolean | undefined;
+      return withPackagedWslHarness(
+        {
+          archiveHash: "b".repeat(64),
+          serverRootOverride: (baseDir) => `${baseDir}/app.asar.unpacked`,
+          wsl: () => ({
+            probeRuntime: () => {
+              throw new Error(
+                "packaged WSL runtime probe must not run when T3CODE_DESKTOP_SERVER_ROOT is set",
+              );
+            },
+            prepareRuntime: () => {
+              throw new Error(
+                "packaged WSL runtime archive must not be used when T3CODE_DESKTOP_SERVER_ROOT is set",
+              );
+            },
+            ensureNodePty: (_distro, _linuxAppRoot, options) => {
+              observedAllowBuild = options?.allowBuild;
+              return {
+                ok: true,
+                nodePath: "/home/user/.nvm/versions/node/v26.13.0/bin/node",
+                resolvedPath: "/usr/bin",
+                t3Home: null,
+              };
+            },
+          }),
+        },
+        ({ mountedAppRoot, mountedEntryPath }) =>
+          Effect.gen(function* () {
+            const configuration = yield* DesktopBackendConfiguration.DesktopBackendConfiguration;
+            const config = yield* configuration.resolveWsl({ port: 5000, distro: "Ubuntu" });
+
+            assert.equal(config.entryPath, mountedEntryPath);
+            assert.equal(observedAllowBuild, true);
+            assert.isUndefined(config.wslRuntimeId);
+            assert.include(config.args, "/home/user/.nvm/versions/node/v26.13.0/bin/node");
+            assert.include(config.args, `${mountedAppRoot}/apps/server/dist/bin.mjs`);
+            assert.isTrue(Option.isNone(config.preflightFailure));
+          }),
+      );
+    },
+  );
 });

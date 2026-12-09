@@ -16,6 +16,7 @@ const layerEnvironment = (input: {
   readonly resourcesPath: string;
   readonly appVersion?: string;
   readonly isPackaged?: boolean;
+  readonly serverRootOverride?: string;
 }) =>
   DesktopEnvironment.layer({
     dirname: "/repo/apps/desktop/src",
@@ -34,6 +35,9 @@ const layerEnvironment = (input: {
         DesktopConfig.layerTest({
           T3CODE_HOME: input.baseDir,
           T3CODE_MODE: "desktop",
+          ...(input.serverRootOverride === undefined
+            ? {}
+            : { T3CODE_DESKTOP_SERVER_ROOT: input.serverRootOverride }),
         }),
       ),
     ),
@@ -53,6 +57,7 @@ const ensureWith = (input: {
   readonly resourcesPath: string;
   readonly appVersion?: string;
   readonly isPackaged?: boolean;
+  readonly serverRootOverride?: string;
 }) =>
   Effect.gen(function* () {
     const tree = yield* DesktopWslServerTree.DesktopWslServerTree;
@@ -134,6 +139,22 @@ describe("DesktopWslServerTree", () => {
         assert.equal(entry, "new");
         const treeRoot = path.dirname(root);
         assert.isFalse(yield* fileSystem.exists(path.join(treeRoot, "1.2.3")));
+      }),
+    ).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("uses a directory serverRoot directly without extracting when overridden", () =>
+    withTempDir((tempDir) =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const repoRoot = path.join(tempDir, "repo");
+        const result = yield* ensureWith({
+          baseDir: tempDir,
+          resourcesPath: path.join(tempDir, "resources"),
+          serverRootOverride: repoRoot,
+        });
+
+        assert.deepEqual(result, { ok: true, root: repoRoot });
       }),
     ).pipe(Effect.provide(NodeServices.layer)),
   );

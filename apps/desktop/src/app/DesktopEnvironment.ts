@@ -55,6 +55,7 @@ export class DesktopEnvironment extends Context.Service<
     readonly rootDir: string;
     readonly appRoot: string;
     readonly serverRoot: string;
+    readonly serverRootOverride: Option.Option<string>;
     readonly backendEntryPath: string;
     readonly clientAssetsDir: string;
     readonly backendCwd: string;
@@ -209,6 +210,7 @@ const make = Effect.fn("desktop.environment.make")(function* (
     rootDir,
     appRoot,
     serverRoot,
+    serverRootOverride: config.serverRootOverride,
     backendEntryPath: path.join(serverRoot, "apps/server/dist/bin.mjs"),
     clientAssetsDir: path.join(serverRoot, "apps/server/dist/client"),
     backendCwd: input.isPackaged ? homeDirectory : appRoot,

@@ -237,7 +237,13 @@ const runWslProcess = (
   );
 };
 
-// wsl.exe re-escaping mangles quotes inside bash -lc scripts.
+// wsl.exe re-escaping mangles quotes inside bash -lc scripts, and login profiles
+// (e.g. Windows interop commands like reg.exe in /etc/profile.d/) can drain FD 0.
+// Stash stdin on FD 9 with </dev/null while bash -l initializes, and clear BASH_ENV
+// so the inner non-login bash -s does not source another stdin-consuming script.
+const WSL_LOGIN_BASH_STDIN_WRAPPER =
+  "exec 9<&0 </dev/null && exec bash -l -c 'unset BASH_ENV; exec bash -s <&9 9<&-'";
+
 const runWslShell = (
   distro: string | null,
   bashScript: string,
@@ -250,7 +256,7 @@ const runWslShell = (
   const resolveNode = options.resolveNode !== false;
   return runWslProcess(
     resolveNode
-      ? [...buildDistroArgs(distro), "--", "bash", "-l", "-s"]
+      ? [...buildDistroArgs(distro), "--exec", "sh", "-c", WSL_LOGIN_BASH_STDIN_WRAPPER]
       : [...buildDistroArgs(distro), "--exec", "sh", "-s"],
     Stream.encodeText(
       Stream.make(

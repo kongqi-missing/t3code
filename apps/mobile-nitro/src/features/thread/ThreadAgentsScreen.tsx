@@ -1,8 +1,10 @@
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
+import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
   deriveWorkflowGroups,
+  isActiveSubagentStatus,
   projectedSubagentsToRuntime,
   type SubagentWorkflowGroup,
 } from "@t3tools/client-runtime/state/subagentRuntime";
@@ -29,14 +31,17 @@ import { useMemo, useState } from "react";
 import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";
 import { Text, View } from "nitro-ui-renderer";
 
-import { useMessages } from "../../i18n/messages.ts";
+import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import { useInspectorPane } from "../../navigation/splitView.ts";
 import type { DetailRoutes } from "../../routes.ts";
 import { environmentPresentations } from "../../state/environments.ts";
+import { orchestrationEnvironment } from "../../state/orchestration.ts";
 import { peerLinkEnvironment } from "../../state/peerLinks.ts";
+import { appAtomRegistry } from "../../state/registry.ts";
 import {
   environmentThreadDetails,
   environmentThreadShells,
+  threadEnvironment,
   threadFamilies,
 } from "../../state/threads.ts";
 import { GlassSurface } from "../../ui/GlassSurface.tsx";
@@ -46,6 +51,7 @@ import { Pressable } from "../../ui/Pressable.tsx";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { TreeBranch, TreeCard, TreeRow, type TreeRowProps } from "../../ui/TreeRow.tsx";
+import { confirmAction, showAlert } from "../../ui/uikit.ts";
 import { QueuedPill } from "./QueueSheet.tsx";
 import {
   MetaElapsed,
@@ -259,6 +265,69 @@ function AgentBranches(props: {
   });
 }
 
+function RetireButton(props: {
+  readonly environmentId: EnvironmentId;
+  readonly subagent: Subagent;
+}) {
+  const theme = useTheme();
+  const m = useMessages();
+  const canRetire = useAtomValue(
+    orchestrationEnvironment.stopWorkflow.permissionAtom(props.environmentId),
+  );
+  const [retiring, setRetiring] = useState(false);
+  if (
+    !canRetire ||
+    props.subagent.origin !== "app_owned" ||
+    props.subagent.disposition !== "kept" ||
+    props.subagent.childThreadId === null ||
+    isActiveSubagentStatus(props.subagent.status)
+  ) {
+    return null;
+  }
+  const label = resolveSubagentRowPresentation(props.subagent, false, m).title;
+  const retire = async () => {
+    const confirmed = await confirmAction({
+      title: m(msg("Retire subagent?")),
+      message: m(msg`Retire ${{ label }} and archive its thread?`),
+      actionTitle: m(msg({ context: "verb, confirm button" })`Retire`),
+      destructive: true,
+    });
+    if (!confirmed) return;
+    setRetiring(true);
+    const result = await runAtomCommand(appAtomRegistry, threadEnvironment.setSubagentDisposition, {
+      environmentId: props.environmentId,
+      input: {
+        threadId: props.subagent.threadId,
+        taskId: props.subagent.id,
+        disposition: "retired",
+      },
+    });
+    setRetiring(false);
+    if (result._tag === "Failure") {
+      void showAlert(mNow(msg("Could not retire subagent")), "");
+    }
+  };
+  return (
+    <Pressable
+      onPress={() => {
+        if (!retiring) void retire();
+      }}
+      layout={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
+    >
+      <View
+        layout={{ width: 32, height: 32, alignItems: "center", justifyContent: "center" }}
+        style={{
+          background: theme.dangerBackground,
+          cornerRadius: 16,
+          opacity: retiring ? 0.4 : 1,
+        }}
+      >
+        <Icon name="archivebox" size={12} color={theme.danger} />
+      </View>
+    </Pressable>
+  );
+}
+
 function AgentRow(props: {
   readonly row: ThreadSubagentOverviewRow;
   readonly level: number;
@@ -304,48 +373,61 @@ function AgentRow(props: {
   const presentation = resolveSubagentRowPresentation(displaySubagent, target !== null, m);
 
   return (
-    <TreeRow
-      level={props.level}
-      branch={props.branch}
-      stem={props.stem}
-      leading={<SubagentStatusDot tone={presentation.tone} />}
-      title={presentation.title}
-      meta={
-        <>
-          <MetaText medium color={toneColor(theme, presentation.tone)}>
-            {presentation.statusLabel}
-          </MetaText>
-          <MetaElapsed
-            timing={{
-              status: row.status,
-              startedAt: row.startedAt === null ? null : DateTime.formatIso(row.startedAt),
-              completedAt: row.completedAt === null ? null : DateTime.formatIso(row.completedAt),
-            }}
-          />
-          {presentation.runsOn === null ? null : (
+    <View layout={{ flexDirection: "row", alignItems: "center" }}>
+      <View layout={{ flex: 1 }}>
+        <TreeRow
+          level={props.level}
+          branch={props.branch}
+          stem={props.stem}
+          leading={<SubagentStatusDot tone={presentation.tone} />}
+          title={presentation.title}
+          meta={
             <>
+              <MetaText medium color={toneColor(theme, presentation.tone)}>
+                {presentation.statusLabel}
+              </MetaText>
+              {row.subagent?.disposition === "kept" ? (
+                <>
+                  <MetaSeparator />
+                  <MetaText medium>{m(msg({ context: "subagent lifecycle badge" })`Kept`)}</MetaText>
+                </>
+              ) : null}
+              <MetaElapsed
+                timing={{
+                  status: row.status,
+                  startedAt: row.startedAt === null ? null : DateTime.formatIso(row.startedAt),
+                  completedAt: row.completedAt === null ? null : DateTime.formatIso(row.completedAt),
+                }}
+              />
+              {presentation.runsOn === null ? null : (
+                <>
+                  <MetaSeparator />
+                  <MetaText shrink>{m(msg`on ${{ label: presentation.runsOn }}`)}</MetaText>
+                </>
+              )}
               <MetaSeparator />
-              <MetaText shrink>{m(msg`on ${{ label: presentation.runsOn }}`)}</MetaText>
+              <SubagentMetadataSegments environmentId={environmentId} subagent={displaySubagent} />
             </>
-          )}
-          <MetaSeparator />
-          <SubagentMetadataSegments environmentId={environmentId} subagent={displaySubagent} />
-        </>
-      }
-      footer={
-        presentation.detail ? (
-          <Text
-            fontSize={13}
-            color={presentation.tone === "failed" ? theme.closed : theme.muted}
-            numberOfLines={3}
-          >
-            {presentation.detail}
-          </Text>
-        ) : null
-      }
-      onPress={target === null ? undefined : () => props.tree.onOpen(target, presentation.title)}
-      stop={stop}
-    />
+          }
+          footer={
+            presentation.detail ? (
+              <Text
+                fontSize={13}
+                color={presentation.tone === "failed" ? theme.closed : theme.muted}
+                numberOfLines={3}
+              >
+                {presentation.detail}
+              </Text>
+            ) : null
+          }
+          onPress={target === null ? undefined : () => props.tree.onOpen(target, presentation.title)}
+          stop={stop}
+        />
+      </View>
+      {row.subagent !== null ? (
+        <RetireButton environmentId={environmentId} subagent={row.subagent} />
+      ) : null}
+    </View>
   );
 }
 
@@ -369,7 +451,6 @@ export function ThreadAgentsScreen(props?: { readonly inspector?: ThreadAgentsIn
     environmentId,
     threadId,
   }));
-
   useMountThreadFamily(threadRef, "sheet");
 
   const subagentsSource = useAtomValue(environmentThreadDetails.subagentsSourceAtom(threadRef));
@@ -523,7 +604,10 @@ export function ThreadInlineWorkflowCards(props: { readonly threadRef: ScopedThr
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
   const openInspectorPreview = useThreadInspectorPreviewOpener();
   const turn = useAtomValue(environmentThreadDetails.turnSubagentsAtom(props.threadRef));
-  const subagents = turn?.subagents ?? [];
+  const subagents = useMemo(
+    () => (turn?.subagents ?? []).filter((subagent) => subagent.disposition !== "retired"),
+    [turn?.subagents],
+  );
   const workflowEntries = useMemo(() => {
     const groups = new Map(
       deriveWorkflowGroups(projectedSubagentsToRuntime(subagents), m).map((group) => [

@@ -12,6 +12,7 @@ import {
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { msg, plural, part } from "gt-i18n";
 import { useState } from "react";
 import { useNavigation, useRoute } from "nitro-ui-navigation";
@@ -256,6 +257,35 @@ function ProjectOverview(props: { readonly group: ProjectGroup<EnvironmentProjec
           }
         />
       ))}
+      {(() => {
+        const primaryMember = members[0];
+        const serverSettings = primaryMember
+          ? presentations.get(primaryMember.environmentId)?.serverConfig?.settings
+          : undefined;
+        const routes =
+          primaryMember && serverSettings
+            ? resolveProjectSettings(serverSettings, primaryMember.id).settings.subagentRoutes
+            : [];
+        if (routes.length === 0) return null;
+        return (
+          <GroupedSection title={m(msg("Subagent routing"))}>
+            {routes.map((route) => (
+              <TextBlock
+                key={route.id}
+                title={route.enabled ? route.name : `${route.name} · ${m(msg("disabled"))}`}
+                lines={[
+                  route.providerInstanceId === null
+                    ? m(msg("Primary agent decides"))
+                    : route.model === null
+                      ? m(msg`${{ provider: route.providerInstanceId }} · Primary decides model`)
+                      : `${route.providerInstanceId} · ${route.model}`,
+                  route.description,
+                ]}
+              />
+            ))}
+          </GroupedSection>
+        );
+      })()}
       <GroupedSection>
         <ConfirmRow
           icon="trash"

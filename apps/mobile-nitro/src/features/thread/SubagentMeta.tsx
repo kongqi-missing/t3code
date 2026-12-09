@@ -31,6 +31,7 @@ type MetaSubagent = Pick<
   "threadId" | "childThreadId" | "model" | "modelSelection" | "providerInstanceId" | "remoteChild"
 > & {
   readonly driver?: OrchestrationV2Subagent["driver"] | undefined;
+  readonly routeName?: OrchestrationV2Subagent["routeName"] | undefined;
 };
 
 const NO_THREAD_SHELL_ATOM = Atom.make<EnvironmentThreadShell | null>(null);
@@ -232,7 +233,11 @@ export function SubagentMetadataSegments(props: {
     <>
       <SubagentProviderSegment
         provider={subagentProvider}
-        labels={[modelLabel, ...(effort ? [effort] : [])]}
+        labels={[
+          ...(subagent.routeName ? [subagent.routeName] : []),
+          modelLabel,
+          ...(effort ? [effort] : []),
+        ]}
       />
       {workspace.map(({ label, value }) => (
         <View key={label} layout={SEGMENT_LAYOUT}>

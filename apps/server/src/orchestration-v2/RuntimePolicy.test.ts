@@ -251,3 +251,99 @@ it.layer(
     }),
   );
 });
+
+it.layer(
+  RuntimePolicy.layerFromProjectStore.pipe(
+    Layer.provide(
+      ServerSettings.layerTest({
+        projectSettingsOverrides: {
+          [projectId]: {
+            subagentRoutes: [
+              {
+                id: "route-review",
+                name: "Reviewer",
+                description: "Review diffs",
+                providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+                model: null,
+                enabled: true,
+              },
+              {
+                id: "route-off",
+                name: "Disabled",
+                description: "Disabled route",
+                providerInstanceId: null,
+                model: null,
+                enabled: false,
+              },
+            ],
+          },
+        },
+      }),
+    ),
+    Layer.provide(layerWorkspaceFoldersTest),
+    Layer.provide(
+      Layer.succeed(ProviderInstanceRegistry.ProviderInstanceRegistry, {
+        getInstance: (instanceId) => Effect.succeed(providerInstanceFor(instanceId)),
+        listInstances: Effect.succeed([]),
+        listUnavailable: Effect.succeed([]),
+        streamChanges: Stream.empty,
+        subscribeChanges: Effect.never,
+      }),
+    ),
+    Layer.provide(
+      Layer.mock(ProjectStore.ProjectStoreV2)({
+        get: () =>
+          Effect.succeedSome({
+            projectId,
+            title: "Project",
+            workspaceRoot: "/project-root",
+            defaultModelSelection: null,
+            defaultThreadEnvMode: null,
+            hasCustomTitle: false,
+            autoPull: false,
+            faviconPath: null,
+            projectIcon: null,
+            scripts: [],
+            trackedFolders: [],
+            pinnedAt: null,
+            archivedAt: null,
+            createdAt: "2026-06-21T00:00:00.000Z",
+            updatedAt: "2026-06-21T00:00:00.000Z",
+            deletedAt: null,
+          }),
+      }),
+    ),
+  ),
+)("RuntimePolicyV2 project subagent routes", (it) => {
+  it.effect(
+    "exposes enabled project routes on primary threads and omits them on subagent threads",
+    () =>
+      Effect.gen(function* () {
+        const policy = yield* RuntimePolicy.RuntimePolicyV2;
+        const now = yield* DateTime.now;
+        const primary = makeThread({ now, worktreePath: null });
+        const subagent: OrchestrationV2AppThread = {
+          ...primary,
+          id: ThreadId.make("thread:runtime-policy-child"),
+          lineage: {
+            parentThreadId: primary.id,
+            relationshipToParent: "subagent",
+            rootThreadId: primary.id,
+          },
+        };
+
+        const resolvedPrimary = yield* policy.resolve({ thread: primary, modelSelection });
+        assert.deepEqual(resolvedPrimary.subagentRoutes, [
+          {
+            name: "Reviewer",
+            description: "Review diffs",
+            providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+            model: null,
+          },
+        ]);
+
+        const resolvedSubagent = yield* policy.resolve({ thread: subagent, modelSelection });
+        assert.isUndefined(resolvedSubagent.subagentRoutes);
+      }),
+  );
+});

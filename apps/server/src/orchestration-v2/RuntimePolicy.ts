@@ -1,5 +1,7 @@
 import {
+  isDelegatedAppThread,
   isRuntimeModeAbove,
+  listEnabledSubagentRoutes,
   managedRuntimeModeCeilingMessage,
   ModelSelection,
   OrchestrationV2AppThread,
@@ -8,6 +10,7 @@ import {
   RuntimeMode,
   ThreadId,
 } from "@t3tools/contracts";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -141,8 +144,9 @@ export const layerFromProjectStore: Layer.Layer<
     const projects = yield* ProjectStore.ProjectStoreV2;
     const workspaceFolders = yield* WorkspaceFolders.WorkspaceFolders;
     const providerInstances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
+    const serverSettings = yield* ServerSettings.ServerSettingsService;
     // The same ceiling the orchestrator enforces, fixed for the server's life.
-    const { managedPolicy } = yield* ServerSettings.ServerSettingsService;
+    const { managedPolicy } = serverSettings;
     const maxRuntimeMode = managedPolicy?.limits?.maxRuntimeMode;
     return RuntimePolicyV2.of({
       resolve: Effect.fn("RuntimePolicyV2.resolve")(function* (input) {
@@ -190,12 +194,37 @@ export const layerFromProjectStore: Layer.Layer<
               ),
             ),
           );
+        const subagentRoutes =
+          isDelegatedAppThread(input.thread) || input.thread.lineage.workflowStep === true
+            ? undefined
+            : yield* serverSettings.getSettings.pipe(
+                Effect.map((settings) => {
+                  const enabled = listEnabledSubagentRoutes(
+                    resolveProjectSettings(settings, input.thread.projectId).settings
+                      .subagentRoutes,
+                  );
+                  return enabled.length === 0
+                    ? undefined
+                    : enabled.map((route) => ({
+                        name: route.name,
+                        description: route.description,
+                        providerInstanceId: route.providerInstanceId,
+                        model: route.model,
+                      }));
+                }),
+                Effect.catch((cause) =>
+                  Effect.logWarning("Could not resolve project subagent routes.", cause).pipe(
+                    Effect.as(undefined),
+                  ),
+                ),
+              );
         return ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
           runtimeMode: providerRuntimeMode(input.thread.runtimeMode, supportedRuntimeModes),
           interactionMode: input.thread.interactionMode,
           cwd,
           ...(maxRuntimeMode === undefined ? {} : { maxRuntimeMode }),
           ...(workspace === undefined || workspace.folders.length === 0 ? {} : { workspace }),
+          ...(subagentRoutes === undefined ? {} : { subagentRoutes }),
         });
       }),
     });

@@ -324,6 +324,7 @@ const sendsProviderSignOutPrompt = (method: string, payload: unknown): boolean =
         isProviderSignOutPrompt({ text: command.text, attachments: command.attachments })
       );
     case "delegated_task.request":
+    case "delegated_task.reuse":
       return isProviderSignOutPrompt({ text: command.task, attachments: [] });
     default:
       return false;

@@ -8,6 +8,7 @@ import { PageEmptyState } from "../PageEmptyState";
 import { Button } from "../ui/button";
 import { ProjectActionsSettings } from "./ProjectActionsSettings";
 import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
+import { ProjectSubagentRoutesSettings } from "./ProjectSubagentRoutesSettings";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { SettingsScopeNotice } from "./SettingsScopeNotice";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
@@ -62,7 +63,7 @@ export function ProjectsSettings() {
             <PageEmptyState
               icon={<FolderOpenIcon />}
               title={gt`Choose a project`}
-              description={gt`Choose a project to manage its name, icon, checkouts and actions.`}
+              description={gt`Choose a project to manage its name, icon, checkouts, subagent routes and actions.`}
             >
               <Button
                 size="sm"
@@ -79,6 +80,7 @@ export function ProjectsSettings() {
                 <SettingsScopeNotice inline target="project" />
               </SettingsSection>
             ) : null}
+            <ProjectSubagentRoutesSettings />
             <ProjectActionsSettings />
           </div>
         </SettingsPageContainer>

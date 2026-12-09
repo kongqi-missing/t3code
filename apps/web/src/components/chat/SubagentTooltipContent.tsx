@@ -23,6 +23,7 @@ import {
   CircleXIcon,
   FolderIcon,
   GitBranchIcon,
+  RouteIcon,
   TerminalIcon,
 } from "lucide-react";
 import { ThreadHoverCard } from "../ThreadHoverCard";
@@ -48,6 +49,8 @@ export function SubagentTooltipContent(props: {
   parentProject?: Pick<OrchestrationProjectShell, "workspaceRoot"> | undefined;
   childProject?: Pick<OrchestrationProjectShell, "id" | "title" | "workspaceRoot"> | undefined;
   status: OrchestrationV2TurnItemStatus;
+  routeName?: string | undefined;
+  disposition?: OrchestrationV2Subagent["disposition"] | undefined;
   result?: string | null | undefined;
   progress?: string | null | undefined;
 }) {
@@ -197,6 +200,23 @@ export function SubagentTooltipContent(props: {
         </span>
         {props.elapsed}
       </div>
+      {props.routeName || props.disposition === "kept" ? (
+        <div className="flex min-w-0 items-center justify-between gap-2 text-muted-foreground">
+          {props.routeName ? (
+            <span className="inline-flex min-w-0 items-center gap-1">
+              <RouteIcon aria-hidden className="size-3 shrink-0 opacity-70" />
+              <span className="min-w-0 truncate">{props.routeName}</span>
+            </span>
+          ) : (
+            <span />
+          )}
+          {props.disposition === "kept" ? (
+            <span className="shrink-0 rounded-sm border border-border/60 px-1 py-px text-2xs font-medium text-foreground/75">
+              {gt`Kept for reuse`}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
       {metadata.map(({ label, value }, index) => {
         const Icon =
           props.childThread?.branch && !(hasProjectRow && index === 0) ? GitBranchIcon : FolderIcon;

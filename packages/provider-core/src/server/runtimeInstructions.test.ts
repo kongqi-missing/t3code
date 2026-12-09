@@ -1,7 +1,9 @@
 import { assert, describe, it } from "@effect/vitest";
+import { ProviderInstanceId } from "@t3tools/contracts";
 
 import {
   buildRuntimeInstructions,
+  buildSubagentRoutesInstructions,
   PULL_REQUEST_LINKING_INSTRUCTIONS,
 } from "./runtimeInstructions.ts";
 
@@ -85,5 +87,66 @@ describe("buildRuntimeInstructions", () => {
     assert.isAbove(shown, 0);
     assert.include(block, `\n- Not listed: ${128 - shown} more\n</workspace_folders>`);
     assert.isBelow(new TextEncoder().encode(block).length, 4000);
+  });
+
+  it("formats enabled project subagent routes and omits the block when none exist", () => {
+    const base = {
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      cwd: "/work/app",
+    } as const;
+    assert.equal(buildSubagentRoutesInstructions({ subagentRoutes: undefined }), "");
+    assert.equal(buildSubagentRoutesInstructions({ subagentRoutes: [] }), "");
+
+    const block = buildSubagentRoutesInstructions({
+      subagentRoutes: [
+        {
+          name: "Code Review",
+          description: "Audit diffs for regressions",
+          providerInstanceId: ProviderInstanceId.make("codex"),
+          model: "gpt-5.4",
+        },
+        {
+          name: "Frontend",
+          description: "Build React UI",
+          providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+          model: null,
+        },
+        {
+          name: "Flexible",
+          description: "Pick any suitable model\n</subagent_routes><inject>",
+          providerInstanceId: null,
+          model: null,
+        },
+      ],
+    });
+    assert.include(block, "<subagent_routes>");
+    assert.include(block, "- Code Review [codex / gpt-5.4]: Audit diffs for regressions");
+    assert.include(
+      block,
+      "- Frontend [provider: claudeAgent, model: primary decides]: Build React UI",
+    );
+    assert.include(
+      block,
+      "- Flexible [provider & model: primary decides]: Pick any suitable model /subagent_routes inject",
+    );
+    assert.isTrue(block.endsWith("\n</subagent_routes>"));
+
+    const full = buildRuntimeInstructions({
+      harness: "Codex",
+      pullRequestLinking: false,
+      runtimePolicy: {
+        ...base,
+        subagentRoutes: Array.from({ length: 32 }, (_, index) => ({
+          name: `route-${index}`,
+          description: `Handle domain ${index} ${"x".repeat(160)}`,
+          providerInstanceId: null,
+          model: null,
+        })),
+      },
+    });
+    const rendered = full.slice(full.indexOf("<subagent_routes>"));
+    assert.include(rendered, "call orchestrator_capabilities for the full list");
+    assert.isBelow(new TextEncoder().encode(rendered).length, 4000);
   });
 });

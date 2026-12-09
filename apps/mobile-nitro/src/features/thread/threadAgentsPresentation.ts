@@ -20,14 +20,12 @@ import { m, type MessageResolver } from "../../i18n/messages.ts";
 
 export type SubagentRowTone = "working" | "completed" | "failed" | "stopped";
 
-export function orderAgentsSheetRows<T extends Pick<OrchestrationV2Subagent, "status">>(
-  subagents: ReadonlyArray<T>,
-): ReadonlyArray<T> {
-  return copySorted(
-    subagents,
-    (left, right) =>
-      Number(isActiveSubagentStatus(right.status)) - Number(isActiveSubagentStatus(left.status)),
-  );
+export function orderAgentsSheetRows<
+  T extends Pick<OrchestrationV2Subagent, "status" | "disposition">,
+>(subagents: ReadonlyArray<T>): ReadonlyArray<T> {
+  const rank = (subagent: T) =>
+    isActiveSubagentStatus(subagent.status) ? 2 : subagent.disposition === "kept" ? 1 : 0;
+  return copySorted(subagents, (left, right) => rank(right) - rank(left));
 }
 
 export interface SubagentRowPresentation {

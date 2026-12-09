@@ -24,8 +24,10 @@ export function buildRuntimeInstructions(runtime: {
   readonly reasoningEffort?: string | undefined;
   /** False when the session's system prompt already carries the linking instructions. */
   readonly pullRequestLinking?: boolean;
-  /** Adds the folder list of a multi-folder thread. */
-  readonly runtimePolicy?: Pick<ProviderAdapterV2RuntimePolicy, "cwd" | "workspace"> | undefined;
+  /** Adds the folder list of a multi-folder thread and project subagent routes. */
+  readonly runtimePolicy?:
+    | Pick<ProviderAdapterV2RuntimePolicy, "cwd" | "workspace" | "subagentRoutes">
+    | undefined;
 }): string {
   const harness = toSingleLine(runtime.harness);
   const model = toSingleLine(runtime.model ?? "");
@@ -40,11 +42,19 @@ export function buildRuntimeInstructions(runtime: {
   const feedback = feedbackLine ? `\n${feedbackLine}` : "";
   const workspace =
     runtime.runtimePolicy === undefined ? "" : buildWorkspaceInstructions(runtime.runtimePolicy);
+  const subagentRoutes =
+    runtime.runtimePolicy === undefined
+      ? ""
+      : buildSubagentRoutesInstructions(runtime.runtimePolicy);
   const linked =
     runtime.pullRequestLinking === false
       ? runtimeInfo
       : `${runtimeInfo}\n\n${PULL_REQUEST_LINKING_INSTRUCTIONS}`;
-  return [linked + feedback, ...(workspace === "" ? [] : [workspace])].join("\n\n");
+  return [
+    linked + feedback,
+    ...(workspace === "" ? [] : [workspace]),
+    ...(subagentRoutes === "" ? [] : [subagentRoutes]),
+  ].join("\n\n");
 }
 
 function toSingleLine(value: string): string {
@@ -104,4 +114,59 @@ export function buildWorkspaceInstructions(
   return [...head, ...shown, ...(hidden > 0 ? [`- Not listed: ${hidden} more`] : []), ...tail].join(
     "\n",
   );
+}
+
+// Codex truncates context entries over 4,000 bytes; keep the route table comfortably under that cap.
+const SUBAGENT_ROUTES_INSTRUCTIONS_MAX_BYTES = 3_200;
+const SUBAGENT_ROUTE_DESCRIPTION_PROMPT_MAX_LENGTH = 240;
+
+function sanitizeRouteField(value: string, maxLength: number): string {
+  const chars = Array.from(
+    value.replaceAll(LINE_BREAKING, " ").replaceAll(/[<>`]/g, " ").replaceAll(/\s+/g, " ").trim(),
+  );
+  if (chars.length <= maxLength) return chars.join("");
+  return `${chars.slice(0, maxLength - 1).join("")}…`;
+}
+
+function formatRouteTargetHint(route: {
+  readonly providerInstanceId: string | null;
+  readonly model: string | null;
+}): string {
+  if (route.providerInstanceId === null) return "provider & model: primary decides";
+  if (route.model === null) {
+    return `provider: ${sanitizeRouteField(route.providerInstanceId, 64)}, model: primary decides`;
+  }
+  return `${sanitizeRouteField(route.providerInstanceId, 64)} / ${sanitizeRouteField(route.model, 96)}`;
+}
+
+/** Lists enabled project subagent routes. Empty when none are configured, costing zero context bytes. */
+export function buildSubagentRoutesInstructions(
+  runtimePolicy: Pick<ProviderAdapterV2RuntimePolicy, "subagentRoutes">,
+): string {
+  const routes = runtimePolicy.subagentRoutes;
+  if (routes === undefined || routes.length === 0) return "";
+  const head = [
+    "<subagent_routes>",
+    "Project subagent routes for `delegate_task`. Choose a route by its description and pass `route` by name. Omit provider/model unless the route leaves them to you:",
+  ];
+  const tail = ["</subagent_routes>"];
+  const entries = routes.map(
+    (route) =>
+      `- ${sanitizeRouteField(route.name, 64)} [${formatRouteTargetHint(route)}]: ${sanitizeRouteField(route.description, SUBAGENT_ROUTE_DESCRIPTION_PROMPT_MAX_LENGTH)}`,
+  );
+  const overflowSuffix = (hiddenCount: number) =>
+    `- Not listed: ${hiddenCount} more (call orchestrator_capabilities for the full list)`;
+  const maxOverflowBytes = byteLength(overflowSuffix(entries.length)) + 1;
+  let budget =
+    SUBAGENT_ROUTES_INSTRUCTIONS_MAX_BYTES -
+    byteLength([...head, ...tail].join("\n")) -
+    maxOverflowBytes;
+  const shown: Array<string> = [];
+  for (const entry of entries) {
+    budget -= byteLength(entry) + 1;
+    if (budget < 0) break;
+    shown.push(entry);
+  }
+  const hidden = entries.length - shown.length;
+  return [...head, ...shown, ...(hidden > 0 ? [overflowSuffix(hidden)] : []), ...tail].join("\n");
 }

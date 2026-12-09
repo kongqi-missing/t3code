@@ -16,6 +16,8 @@ import "~/index.css";
 const state = vi.hoisted(() => ({
   projection: null as unknown,
   commandSucceeds: false,
+  canOperate: false,
+  dispatchedInputs: [] as unknown[],
   relatedShells: [] as unknown[],
   remoteShells: new Map<string, { title: string }>(),
   connectedEnvironment: null as EnvironmentId | null,
@@ -60,7 +62,7 @@ vi.mock(import("../../state/orchestration"), async (original) => {
 
 vi.mock(import("@effect/atom-react"), async (original) => ({
   ...(await original()),
-  useAtomValue: (() => false) as never,
+  useAtomValue: (() => state.canOperate) as never,
 }));
 
 vi.mock(import("../../state/entities"), () => ({
@@ -97,10 +99,12 @@ vi.mock(import("../../lib/archivedThreadsState"), () => ({
   })) as never,
 }));
 vi.mock(import("../../state/use-atom-command"), () => ({
-  useAtomCommand: (() => async () =>
-    state.commandSucceeds
+  useAtomCommand: (() => async (input: unknown) => {
+    state.dispatchedInputs.push(input);
+    return state.commandSucceeds
       ? AsyncResult.success(undefined)
-      : AsyncResult.failure(Cause.fail(new Error("Connection lost")))) as never,
+      : AsyncResult.failure(Cause.fail(new Error("Connection lost")));
+  }) as never,
 }));
 
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
@@ -118,6 +122,8 @@ const threadId = ThreadId.make("fork");
 function setup() {
   useRightPanelStore.setState(useRightPanelStore.getInitialState());
   state.commandSucceeds = false;
+  state.canOperate = false;
+  state.dispatchedInputs = [];
   state.relatedShells = [];
   state.remoteShells.clear();
   state.connectedEnvironment = null;
@@ -221,16 +227,19 @@ it("waits for the title lookup before showing a transfer whose thread has no she
   await expect.element(failed.getByText(deletedSideChat, { exact: true })).toBeVisible();
 });
 
-it("opens an idle child beside the thread, and in its place with the modifier", async () => {
+it("shows kept subagents without piling up unkept or retired ones, and opens kept children beside or in place", async () => {
   setup();
+  state.commandSucceeds = true;
   const projection = makeThreadProjectionFixture();
-  const childId = ThreadId.make("omitted-child");
+  const keptChildId = ThreadId.make("omitted-child");
+  const unkeptChildId = ThreadId.make("unkept-child");
+  const retiredChildId = ThreadId.make("retired-child");
   const environmentId = EnvironmentId.make("local");
   state.projection = {
     ...projection,
     subagents: [
       {
-        id: NodeId.make("agent"),
+        id: NodeId.make("agent-kept"),
         threadId: projection.thread.id,
         runId: null,
         parentNodeId: NodeId.make("parent"),
@@ -239,10 +248,55 @@ it("opens an idle child beside the thread, and in its place with the modifier", 
         driver: "codex",
         providerInstanceId: projection.thread.providerInstanceId,
         providerThreadId: null,
-        childThreadId: childId,
+        childThreadId: keptChildId,
         nativeTaskRef: null,
         prompt: "Inspect the change",
-        title: "Idle child",
+        title: "Kept child",
+        routeName: "code-review",
+        disposition: "kept",
+        model: null,
+        status: "completed",
+        result: null,
+        startedAt: null,
+        completedAt: projection.thread.updatedAt,
+        updatedAt: projection.thread.updatedAt,
+      },
+      {
+        id: NodeId.make("agent-unkept"),
+        threadId: projection.thread.id,
+        runId: null,
+        parentNodeId: NodeId.make("parent"),
+        origin: "app_owned",
+        createdBy: "agent",
+        driver: "codex",
+        providerInstanceId: projection.thread.providerInstanceId,
+        providerThreadId: null,
+        childThreadId: unkeptChildId,
+        nativeTaskRef: null,
+        prompt: "One-off lookup",
+        title: "Unkept child",
+        model: null,
+        status: "completed",
+        result: null,
+        startedAt: null,
+        completedAt: projection.thread.updatedAt,
+        updatedAt: projection.thread.updatedAt,
+      },
+      {
+        id: NodeId.make("agent-retired"),
+        threadId: projection.thread.id,
+        runId: null,
+        parentNodeId: NodeId.make("parent"),
+        origin: "app_owned",
+        createdBy: "agent",
+        driver: "codex",
+        providerInstanceId: projection.thread.providerInstanceId,
+        providerThreadId: null,
+        childThreadId: retiredChildId,
+        nativeTaskRef: null,
+        prompt: "Done task",
+        title: "Retired child",
+        disposition: "retired",
         model: null,
         status: "completed",
         result: null,
@@ -252,6 +306,8 @@ it("opens an idle child beside the thread, and in its place with the modifier", 
       },
     ],
   };
+  state.canOperate = true;
+  state.commandSucceeds = true;
   await using screen = await render(
     <ThreadRelationshipsPanel
       environmentId={environmentId}
@@ -260,9 +316,24 @@ it("opens an idle child beside the thread, and in its place with the modifier", 
       showSideChats
     />,
   );
-  await screen.getByRole("button", { name: /Previous agents/ }).click();
-  const child = screen.getByRole("button", { name: /Idle child/ });
+  await expect.element(screen.getByText("Kept agents")).toBeVisible();
+  await expect.element(screen.getByText("code-review")).toBeVisible();
+  await expect.element(screen.getByText("Unkept child")).not.toBeInTheDocument();
+  await expect.element(screen.getByText("Retired child")).not.toBeInTheDocument();
+
+  const child = screen.getByRole("button", { name: /Kept child/ });
   await expect.element(child).toBeEnabled();
+  const retireButton = screen.getByRole("button", { name: /Retire subagent/ });
+  await expect.element(retireButton).toBeEnabled();
+  await retireButton.click();
+  expect(state.dispatchedInputs).toContainEqual({
+    environmentId,
+    input: {
+      threadId: projection.thread.id,
+      taskId: NodeId.make("subagent-kept"),
+      disposition: "retired",
+    },
+  });
   const panelRef = scopeThreadRef(environmentId, projection.thread.id);
   const panel = () =>
     selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, panelRef);
@@ -270,7 +341,7 @@ it("opens an idle child beside the thread, and in its place with the modifier", 
   expect(panel()).toMatchObject({
     isOpen: true,
     activeSurfaceId: "thread:omitted-child",
-    surfaces: [{ kind: "thread", threadId: childId }],
+    surfaces: [{ kind: "thread", threadId: keptChildId }],
   });
   expect(screen.router?.state.location.pathname).toBe("/");
   // Idle children can be omitted from the shell; the route loads the child's own detail.

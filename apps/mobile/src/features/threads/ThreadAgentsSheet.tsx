@@ -24,11 +24,13 @@ import * as DateTime from "effect/DateTime";
 import { Atom } from "effect/reactivity";
 import * as Haptics from "expo-haptics";
 import { part, plural, T, useGT, useMessages, Var } from "gt-react-native";
-import { use } from "react";
+import { use, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppBar } from "../../components/ui/AppBar";
+import * as Dialog from "../../components/ui/Dialog";
+import { IconButton } from "../../components/ui/IconButton";
 import { ListSection } from "../../components/ui/ListSection";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { SheetPane } from "../../components/ui/SheetPane";
@@ -36,11 +38,14 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { TreeBranch, TreeRow } from "../../components/ui/TreeRow";
 import type { TreeRowProps } from "../../components/ui/TreeRow.types";
 import { cn } from "../../lib/cn";
+import { orchestrationEnvironment } from "../../state/orchestration";
 import {
   environmentThreadDetails,
   environmentThreadShells,
+  threadEnvironment,
   threadFamilies,
 } from "../../state/threads";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
 import { SubagentMetadataSegments } from "./SubagentRow";
 import { SUBAGENT_TONE_TEXT_CLASS, SubagentStatusDot } from "./SubagentStatusDot";
@@ -157,7 +162,6 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
   const insets = useSafeAreaInsets();
   const gt = useGT();
   const messages = useMessages();
-
   useMountThreadFamily(target, "sheet");
 
   const subagentsSource = useAtomValue(environmentThreadDetails.subagentsSourceAtom(target));
@@ -436,61 +440,135 @@ function AgentRow(props: {
   const presentation = resolveSubagentRowPresentation(displaySubagent, target !== null, messages);
 
   return (
-    <TreeRow
-      level={props.level}
-      branch={props.branch}
-      stem={props.stem}
-      leading={<SubagentStatusDot tone={presentation.tone} placement="sheet" halo />}
-      title={presentation.title}
-      meta={
-        <>
-          <Text
-            textRole="label"
-            className={cn("shrink-0 font-t3-medium", SUBAGENT_TONE_TEXT_CLASS[presentation.tone])}
-          >
-            {presentation.statusLabel}
-          </Text>
-          <AgentElapsed row={row} tickSeconds={props.tickSeconds} />
-          {presentation.runsOn !== null ? (
+    <View className="flex-row items-center">
+      <View className="min-w-0 flex-1">
+        <TreeRow
+          level={props.level}
+          branch={props.branch}
+          stem={props.stem}
+          leading={<SubagentStatusDot tone={presentation.tone} placement="sheet" halo />}
+          title={presentation.title}
+          meta={
             <>
-              <MetaSeparator />
-              <Text textRole="label" numberOfLines={1} className="shrink text-foreground-muted">
-                <T>
-                  on <Var>{presentation.runsOn}</Var>
-                </T>
+              <Text
+                textRole="label"
+                className={cn("shrink-0 font-t3-medium", SUBAGENT_TONE_TEXT_CLASS[presentation.tone])}
+              >
+                {presentation.statusLabel}
               </Text>
+              {row.subagent?.disposition === "kept" ? (
+                <>
+                  <MetaSeparator />
+                  <Text textRole="label" className="shrink-0 font-t3-medium text-foreground-muted">
+                    {gt({ context: "subagent lifecycle badge" })`Kept`}
+                  </Text>
+                </>
+              ) : null}
+              <AgentElapsed row={row} tickSeconds={props.tickSeconds} />
+              {presentation.runsOn !== null ? (
+                <>
+                  <MetaSeparator />
+                  <Text textRole="label" numberOfLines={1} className="shrink text-foreground-muted">
+                    <T>
+                      on <Var>{presentation.runsOn}</Var>
+                    </T>
+                  </Text>
+                </>
+              ) : null}
+              <MetaSeparator />
+              <SubagentMetadataSegments
+                environmentId={props.environmentId}
+                subagent={displaySubagent}
+              />
             </>
-          ) : null}
-          <MetaSeparator />
-          <SubagentMetadataSegments
-            environmentId={props.environmentId}
-            subagent={displaySubagent}
-          />
-        </>
+          }
+          footer={
+            presentation.detail ? (
+              <Text
+                textRole="label"
+                numberOfLines={3}
+                className={cn(
+                  "text-foreground-muted",
+                  presentation.tone === "failed" && SUBAGENT_TONE_TEXT_CLASS.failed,
+                )}
+              >
+                {presentation.detail}
+              </Text>
+            ) : null
+          }
+          onPress={target === null ? undefined : () => props.onOpen(target, displaySubagent.title)}
+          accessibilityHint={
+            target === null
+              ? gt`Provider-managed agent. Its work appears in the transcript.`
+              : target.linked === undefined
+                ? gt`Opens this agent's thread`
+                : gt`Opens a read-only view of this agent's thread on ${{ label: target.linked.label }}`
+          }
+          stop={stop}
+        />
+      </View>
+      {row.subagent !== null ? (
+        <SubagentRetireButton environmentId={props.environmentId} subagent={row.subagent} />
+      ) : null}
+    </View>
+  );
+}
+
+function SubagentRetireButton(props: {
+  readonly environmentId: EnvironmentId;
+  readonly subagent: OrchestrationV2Subagent;
+}) {
+  const gt = useGT();
+  const messages = useMessages();
+  const canRetire = useAtomValue(
+    orchestrationEnvironment.stopWorkflow.permissionAtom(props.environmentId),
+  );
+  const setSubagentDisposition = useAtomCommand(threadEnvironment.setSubagentDisposition);
+  const [retiring, setRetiring] = useState(false);
+
+  if (
+    !canRetire ||
+    props.subagent.origin !== "app_owned" ||
+    props.subagent.disposition !== "kept" ||
+    props.subagent.childThreadId === null ||
+    isOrchestrationV2WorkActive(props.subagent.status)
+  ) {
+    return null;
+  }
+
+  const label = resolveSubagentRowPresentation(props.subagent, false, messages).title;
+  const retire = async () => {
+    setRetiring(true);
+    const result = await setSubagentDisposition({
+      environmentId: props.environmentId,
+      input: {
+        threadId: props.subagent.threadId,
+        taskId: props.subagent.id,
+        disposition: "retired",
+      },
+    }).finally(() => setRetiring(false));
+    if (result._tag === "Failure") {
+      Dialog.alert(gt`Could not retire subagent`);
+    }
+  };
+
+  return (
+    <IconButton
+      icon="archivebox"
+      variant="danger"
+      accessibilityLabel={
+        retiring ? gt`Retiring subagent ${{ label }}` : gt`Retire subagent ${{ label }}`
       }
-      footer={
-        presentation.detail ? (
-          <Text
-            textRole="label"
-            numberOfLines={3}
-            className={cn(
-              "text-foreground-muted",
-              presentation.tone === "failed" && SUBAGENT_TONE_TEXT_CLASS.failed,
-            )}
-          >
-            {presentation.detail}
-          </Text>
-        ) : null
+      disabled={retiring}
+      onPress={() =>
+        Dialog.confirm({
+          title: gt`Retire subagent?`,
+          message: gt`Retire ${{ label }} and archive its thread?`,
+          confirmText: gt({ context: "verb, confirm button" })`Retire`,
+          destructive: true,
+          onConfirm: () => void retire(),
+        })
       }
-      onPress={target === null ? undefined : () => props.onOpen(target, displaySubagent.title)}
-      accessibilityHint={
-        target === null
-          ? gt`Provider-managed agent. Its work appears in the transcript.`
-          : target.linked === undefined
-            ? gt`Opens this agent's thread`
-            : gt`Opens a read-only view of this agent's thread on ${{ label: target.linked.label }}`
-      }
-      stop={stop}
     />
   );
 }

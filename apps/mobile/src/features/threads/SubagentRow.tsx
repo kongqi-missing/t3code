@@ -34,6 +34,8 @@ type SubagentRowSubagent = Pick<
   | "remoteChild"
 > & {
   readonly driver?: OrchestrationV2Subagent["driver"] | undefined;
+  readonly routeName?: OrchestrationV2Subagent["routeName"] | undefined;
+  readonly disposition?: OrchestrationV2Subagent["disposition"] | undefined;
 };
 
 export function SubagentRow(props: {
@@ -79,6 +81,11 @@ export function SubagentRow(props: {
             >
               {presentation.statusLabel}
             </Text>
+            {props.subagent.disposition === "kept" ? (
+              <Text className="shrink-0 text-xs font-t3-medium text-foreground-muted">
+                · <T>Kept</T>
+              </Text>
+            ) : null}
             {presentation.runsOn !== null ? (
               <Text numberOfLines={1} className="shrink text-xs text-foreground-muted">
                 <T>
@@ -221,7 +228,11 @@ export function SubagentMetadataSegments(props: {
     <>
       <SubagentProviderSegment
         provider={subagentProvider}
-        labels={[modelLabel, ...(effort ? [effort] : [])]}
+        labels={[
+          ...(subagent.routeName ? [subagent.routeName] : []),
+          modelLabel,
+          ...(effort ? [effort] : []),
+        ]}
       />
       {workspace.map(({ label, value }) => (
         // Preserve the label against flattening without making it a separate accessibility stop.

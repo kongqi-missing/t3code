@@ -1,5 +1,10 @@
 # Security
 
+> **Fork notice.** This repository is an **unofficial fork** named KQ Code. It is not affiliated
+> with, endorsed by, or maintained by T3 Tools, Inc. The upstream security contacts and policy
+> below are kept for reference only; report issues with this fork in its own issue tracker. See
+> [NOTICE.md](./NOTICE.md).
+
 Report vulnerabilities to [security@t3.codes](mailto:security@t3.codes). The
 [security policy](.github/SECURITY.md) covers disclosure and safe harbor.
 

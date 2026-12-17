@@ -4,6 +4,7 @@ import {
   listEnabledSubagentRoutes,
   managedRuntimeModeCeilingMessage,
   ModelSelection,
+  normalizeSubagentRoutingRules,
   OrchestrationV2AppThread,
   ProjectId,
   ProviderInstanceId,
@@ -194,28 +195,35 @@ export const layerFromProjectStore: Layer.Layer<
               ),
             ),
           );
-        const subagentRoutes =
+        const subagentRouting =
           isDelegatedAppThread(input.thread) || input.thread.lineage.workflowStep === true
             ? undefined
             : yield* serverSettings.getSettings.pipe(
                 Effect.map((settings) => {
-                  const enabled = listEnabledSubagentRoutes(
-                    resolveProjectSettings(settings, input.thread.projectId).settings
-                      .subagentRoutes,
+                  const projectSettings = resolveProjectSettings(
+                    settings,
+                    input.thread.projectId,
+                  ).settings;
+                  const enabled = listEnabledSubagentRoutes(projectSettings.subagentRoutes);
+                  const subagentRoutes =
+                    enabled.length === 0
+                      ? undefined
+                      : enabled.map((route) => ({
+                          name: route.name,
+                          description: route.description,
+                          providerInstanceId: route.providerInstanceId,
+                          model: route.model,
+                        }));
+                  const subagentRoutingRules = normalizeSubagentRoutingRules(
+                    projectSettings.subagentRoutingRules,
                   );
-                  return enabled.length === 0
-                    ? undefined
-                    : enabled.map((route) => ({
-                        name: route.name,
-                        description: route.description,
-                        providerInstanceId: route.providerInstanceId,
-                        model: route.model,
-                      }));
+                  return { subagentRoutes, subagentRoutingRules };
                 }),
                 Effect.catch((cause) =>
-                  Effect.logWarning("Could not resolve project subagent routes.", cause).pipe(
-                    Effect.as(undefined),
-                  ),
+                  Effect.logWarning(
+                    "Could not resolve project subagent routing settings.",
+                    cause,
+                  ).pipe(Effect.as(undefined)),
                 ),
               );
         return ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
@@ -224,7 +232,12 @@ export const layerFromProjectStore: Layer.Layer<
           cwd,
           ...(maxRuntimeMode === undefined ? {} : { maxRuntimeMode }),
           ...(workspace === undefined || workspace.folders.length === 0 ? {} : { workspace }),
-          ...(subagentRoutes === undefined ? {} : { subagentRoutes }),
+          ...(subagentRouting?.subagentRoutes === undefined
+            ? {}
+            : { subagentRoutes: subagentRouting.subagentRoutes }),
+          ...(subagentRouting?.subagentRoutingRules === undefined
+            ? {}
+            : { subagentRoutingRules: subagentRouting.subagentRoutingRules }),
         });
       }),
     });

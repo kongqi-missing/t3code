@@ -64,7 +64,10 @@ import {
 } from "./skills.ts";
 import { cursorWorkspaceMcpServers } from "./workspaceMcpServers.ts";
 import { t3OrchestrationPrompt } from "@t3tools/provider-core/server/orchestrationInstructions";
-import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
+import {
+  buildRuntimeInstructions,
+  buildSubagentRoutingRulesInstructions,
+} from "@t3tools/provider-core/server/runtimeInstructions";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
@@ -3053,14 +3056,29 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
             agentFeedback: mcpServers === undefined ? "off" : (turnInput.agentFeedback ?? "off"),
             harness: "Cursor",
             model: turnInput.modelSelection.model,
-            runtimePolicy: turnInput.runtimePolicy,
+            runtimePolicy:
+              mcpServers === undefined
+                ? {
+                    cwd: turnInput.runtimePolicy.cwd,
+                    ...(turnInput.runtimePolicy.workspace === undefined
+                      ? {}
+                      : { workspace: turnInput.runtimePolicy.workspace }),
+                  }
+                : turnInput.runtimePolicy,
           });
           // Resend only on a new/compacted/rewound conversation or when the instructions change.
           const sendRuntimeInstructions = delivered.runtime !== runtimeInstructions;
-          const text = sendRuntimeInstructions
+          const perTurnRoutingRules =
+            !sendRuntimeInstructions && mcpServers !== undefined
+              ? buildSubagentRoutingRulesInstructions(turnInput.runtimePolicy)
+              : "";
+          const appendedInstructions = sendRuntimeInstructions
+            ? runtimeInstructions
+            : perTurnRoutingRules;
+          const text = appendedInstructions
             ? userText.length === 0
-              ? runtimeInstructions
-              : `${userText}\n\n${runtimeInstructions}`
+              ? appendedInstructions
+              : `${userText}\n\n${appendedInstructions}`
             : userText;
           return {
             message: images.length === 0 ? text : ({ text, images } satisfies SDKUserMessage),

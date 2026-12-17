@@ -83,7 +83,7 @@ function inhibitorCommand(
         args: [
           "--what=sleep",
           "--who=KQ Code",
-          "--why=Agents are working",
+          "--why=KQ Code is keeping the system awake",
           "--mode=block",
           // systemd-inhibit starts this only after logind grants the lock.
           // Not `tail --pid -f /dev/null`: uutils tail (Ubuntu 25.10+) inotify-watches /dev/null
@@ -111,20 +111,48 @@ function inhibitorCommand(
   }
 }
 
+export interface KeepAwakePolicy {
+  readonly whileRunning: boolean;
+  readonly whileAgentsWork: boolean;
+}
+
+const withReleaseGrace = <E, R>(
+  active: Stream.Stream<boolean, E, R>,
+  grace: Duration.Input = RELEASE_GRACE,
+) =>
+  Stream.suspend(() => {
+    let hasBeenTrue = false;
+    return active.pipe(
+      Stream.changes,
+      Stream.switchMap((on) => {
+        if (on) {
+          hasBeenTrue = true;
+          return Stream.succeed(true);
+        }
+        if (!hasBeenTrue) {
+          return Stream.succeed(false);
+        }
+        return Stream.fromEffect(Effect.as(Effect.sleep(grace), false));
+      }),
+      Stream.changes,
+    );
+  });
+
 /**
- * Runs `hold` while `wanted` is true and for `grace` after it turns false; a true inside the
- * grace keeps the same hold. `hold` runs until interrupted.
+ * Runs `hold` whenever `policy.whileRunning` is true or `policy.whileAgentsWork` is true while
+ * runs are active (with `grace` after activity ends). Setting changes take effect immediately.
  */
-export const holdWhileWanted = <E, R>(
-  wanted: Stream.Stream<boolean, E, R>,
+export const holdForPolicy = <E1, R1, E2, R2>(
+  policy: Stream.Stream<KeepAwakePolicy, E1, R1>,
+  active: Stream.Stream<boolean, E2, R2>,
   hold: Effect.Effect<void>,
   grace: Duration.Input = RELEASE_GRACE,
 ) =>
-  wanted.pipe(
-    Stream.changes,
-    Stream.switchMap((on) =>
-      on ? Stream.succeed(true) : Stream.fromEffect(Effect.as(Effect.sleep(grace), false)),
-    ),
+  Stream.zipLatestWith(
+    policy,
+    Stream.concat(Stream.succeed(false), withReleaseGrace(active, grace)),
+    (current, busy) => current.whileRunning || (current.whileAgentsWork && busy),
+  ).pipe(
     Stream.changes,
     Stream.switchMap((on) => (on ? Stream.fromEffect(hold) : Stream.empty)),
     Stream.runDrain,
@@ -232,17 +260,24 @@ export const layer = Layer.effectDiscard(
       Stream.tapCause((cause) => Effect.logWarning("keep-awake event stream failed", { cause })),
       Stream.retry(backoff),
     );
-    const enabled = Stream.unwrap(
+    const readPolicy = (value: {
+      readonly keepAwakeWhileRunning: boolean;
+      readonly keepAwakeWhileAgentsWork: boolean;
+    }): KeepAwakePolicy => ({
+      whileRunning: value.keepAwakeWhileRunning,
+      whileAgentsWork: value.keepAwakeWhileAgentsWork,
+    });
+    const policy = Stream.unwrap(
       Effect.gen(function* () {
         const changes = yield* settings.subscribeChanges;
         const current = yield* settings.getSettings.pipe(
-          Effect.map((value) => value.keepAwakeWhileAgentsWork),
-          Effect.orElseSucceed(() => true),
+          Effect.map(readPolicy),
+          Effect.orElseSucceed((): KeepAwakePolicy => ({
+            whileRunning: false,
+            whileAgentsWork: true,
+          })),
         );
-        return Stream.concat(
-          Stream.succeed(current),
-          Stream.map(changes, (value) => value.keepAwakeWhileAgentsWork),
-        );
+        return Stream.concat(Stream.succeed(current), Stream.map(changes, readPolicy));
       }),
     );
 
@@ -288,10 +323,9 @@ export const layer = Layer.effectDiscard(
     );
 
     yield* forkParked(
-      holdWhileWanted(
-        Stream.zipLatestWith(enabled, active, (on, busy) => on && busy),
-        hold,
-      ).pipe(Effect.catchCause((cause) => Effect.logWarning("keep-awake stopped", { cause }))),
+      holdForPolicy(policy, active, hold).pipe(
+        Effect.catchCause((cause) => Effect.logWarning("keep-awake stopped", { cause })),
+      ),
     );
   }),
 );

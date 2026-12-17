@@ -649,6 +649,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.keepAwakeWhileAgentsWork !== DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileAgentsWork
       ? [gt`Keep awake while agents work`]
       : []),
+    ...(settings.keepAwakeWhileRunning !== DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileRunning
+      ? [gt`Keep awake while running`]
+      : []),
     ...(settings.defaultThreadEnvMode !== DEFAULT_UNIFIED_SETTINGS.defaultThreadEnvMode
       ? [gt`New thread mode`]
       : []),
@@ -780,6 +783,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       continueThreadsAfterServerUpdate: DEFAULT_UNIFIED_SETTINGS.continueThreadsAfterServerUpdate,
       backgroundActivity: DEFAULT_UNIFIED_SETTINGS.backgroundActivity,
       keepAwakeWhileAgentsWork: DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileAgentsWork,
+      keepAwakeWhileRunning: DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileRunning,
       backgroundActivityProfile: DEFAULT_UNIFIED_SETTINGS.backgroundActivityProfile,
       automaticGitFetchInterval: DEFAULT_UNIFIED_SETTINGS.automaticGitFetchInterval,
       providerHealthRefreshInterval: DEFAULT_UNIFIED_SETTINGS.providerHealthRefreshInterval,
@@ -2464,6 +2468,7 @@ export function MaintenanceSettingsPanel() {
   const gt = useGT();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
+  const keepAwakeWhileRunningMixed = useScopedSettingsMixed(["keepAwakeWhileRunning"]);
   const { scope, environment, connectedEnvironments } = useSettingsScope();
   const environmentId = environment?.environmentId ?? null;
   const isEnvironmentScope = scope.environmentIds.length === 1 && environmentId !== null;
@@ -2547,6 +2552,11 @@ export function MaintenanceSettingsPanel() {
           settingKeys={["keepAwakeWhileAgentsWork"]}
           {...setting("keep-awake-while-agents-work")}
           description={gt`Stop the computer from going to sleep while agents are working, and let it sleep once they finish. Closing a laptop lid still puts it to sleep.`}
+          status={
+            settings.keepAwakeWhileRunning && !keepAwakeWhileRunningMixed
+              ? gt`Already kept awake while KQ Code is running.`
+              : undefined
+          }
           resetAction={
             settings.keepAwakeWhileAgentsWork !==
             DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileAgentsWork ? (
@@ -2568,6 +2578,34 @@ export function MaintenanceSettingsPanel() {
                 updateSettings({ keepAwakeWhileAgentsWork: Boolean(checked) })
               }
               aria-label={gt`Keep awake while agents work`}
+            />
+          }
+        />
+        <SettingsRow
+          serverScoped
+          settingKeys={["keepAwakeWhileRunning"]}
+          {...setting("keep-awake-while-running")}
+          description={gt`Stop the computer from going to sleep while KQ Code is running. Closing a laptop lid still puts it to sleep.`}
+          resetAction={
+            settings.keepAwakeWhileRunning !== DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileRunning ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset keep awake while running to default`}
+                onClick={() =>
+                  updateSettings({
+                    keepAwakeWhileRunning: DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileRunning,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <ScopedSwitch
+              settingKeys={["keepAwakeWhileRunning"]}
+              checked={settings.keepAwakeWhileRunning}
+              onCheckedChange={(checked) =>
+                updateSettings({ keepAwakeWhileRunning: Boolean(checked) })
+              }
+              aria-label={gt`Keep awake while running`}
             />
           }
         />

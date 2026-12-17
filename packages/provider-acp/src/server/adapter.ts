@@ -147,7 +147,10 @@ import {
   t3AcpPromptWithInstructions,
   type T3AcpInstructionState,
 } from "@t3tools/provider-core/server/orchestrationInstructions";
-import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
+import {
+  buildRuntimeInstructions,
+  buildSubagentRoutingRulesInstructions,
+} from "@t3tools/provider-core/server/runtimeInstructions";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import type * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import {
@@ -11694,7 +11697,14 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             agentFeedback: instructionState.hasT3Mcp ? (turnInput.agentFeedback ?? "off") : "off",
             harness: flavor.runtimeHarness ?? driver,
             model: turnInput.modelSelection.model,
-            runtimePolicy: turnInput.runtimePolicy,
+            runtimePolicy: instructionState.hasT3Mcp
+              ? turnInput.runtimePolicy
+              : {
+                  cwd: turnInput.runtimePolicy.cwd,
+                  ...(turnInput.runtimePolicy.workspace === undefined
+                    ? {}
+                    : { workspace: turnInput.runtimePolicy.workspace }),
+                },
             pullRequestLinking:
               sessionSetup === null ||
               flavor.sessionCarriesPullRequestLinking?.(sessionSetup.initializeResult) !== true,
@@ -11724,6 +11734,11 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           }
           if (sendRuntimeInstructions) {
             prompt.push({ type: "text", text: runtimeInstructions });
+          } else if (!isNativeSlashCommand && instructionState.hasT3Mcp) {
+            const routingRules = buildSubagentRoutingRulesInstructions(turnInput.runtimePolicy);
+            if (routingRules !== "") {
+              prompt.push({ type: "text", text: routingRules });
+            }
           }
           return {
             prompt,

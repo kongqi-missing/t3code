@@ -4900,6 +4900,7 @@ describe("OrchestratorMcpService subagent routing and lifecycle", () => {
         const layerSettings = ServerSettings.layerTest({
           projectSettingsOverrides: {
             [projectId]: {
+              subagentRoutingRules: "  Always delegate code review before building.  ",
               subagentRoutes: [
                 {
                   id: "route-review",
@@ -5026,12 +5027,13 @@ describe("OrchestratorMcpService subagent routing and lifecycle", () => {
           });
           yield* Fiber.join(parentRunning);
 
-          // 1. capabilities exposes only enabled project routes.
+          // 1. capabilities exposes only enabled project routes and normalized routing rules.
           const caps = yield* service.capabilities(scope);
           assert.deepEqual(
             caps.subagentRoutes?.map((route) => route.name),
             ["Code Review", "Claude Auto Model", "Primary Decides"],
           );
+          assert.equal(caps.subagentRoutingRules, "Always delegate code review before building.");
 
           // 2. Unknown or disabled route fails closed with route_not_found.
           const disabledErr = yield* Effect.flip(

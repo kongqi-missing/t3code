@@ -1,13 +1,25 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import { TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { TrimmedNonEmptyString, TrimmedString } from "./baseSchemas.ts";
 import { ProviderOptionSelections } from "./model.ts";
 import { ProviderInstanceId } from "./providerInstance.ts";
 
 export const SUBAGENT_ROUTE_NAME_MAX_LENGTH = 64;
 export const SUBAGENT_ROUTE_DESCRIPTION_MAX_LENGTH = 500;
 export const SUBAGENT_ROUTES_MAX_COUNT = 32;
+export const SUBAGENT_ROUTING_RULES_MAX_LENGTH = 2_000;
+
+export const SubagentRoutingRules = TrimmedString.check(
+  Schema.isMaxLength(SUBAGENT_ROUTING_RULES_MAX_LENGTH),
+);
+export type SubagentRoutingRules = typeof SubagentRoutingRules.Type;
+
+export function normalizeSubagentRoutingRules(rules: string | undefined): string | undefined {
+  if (rules === undefined) return undefined;
+  const trimmed = rules.trim();
+  return trimmed.length === 0 ? undefined : trimmed;
+}
 
 // Disallow characters that would be stripped when rendering route names inside <subagent_routes>.
 const SUBAGENT_ROUTE_NAME_DISALLOWED_CHARS = /[\u0000-\u001F\u007F\u2028\u2029<>`]/;

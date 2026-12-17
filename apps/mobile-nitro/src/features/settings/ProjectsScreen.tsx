@@ -262,13 +262,18 @@ function ProjectOverview(props: { readonly group: ProjectGroup<EnvironmentProjec
         const serverSettings = primaryMember
           ? presentations.get(primaryMember.environmentId)?.serverConfig?.settings
           : undefined;
-        const routes =
+        const resolved =
           primaryMember && serverSettings
-            ? resolveProjectSettings(serverSettings, primaryMember.id).settings.subagentRoutes
-            : [];
-        if (routes.length === 0) return null;
+            ? resolveProjectSettings(serverSettings, primaryMember.id).settings
+            : null;
+        const routes = resolved?.subagentRoutes ?? [];
+        const rules = resolved?.subagentRoutingRules.trim() ?? "";
+        if (routes.length === 0 && rules === "") return null;
         return (
           <GroupedSection title={m(msg("Subagent routing"))}>
+            {rules === "" ? null : (
+              <TextBlock title={m(msg("General delegation rules"))} lines={[rules]} />
+            )}
             {routes.map((route) => (
               <TextBlock
                 key={route.id}

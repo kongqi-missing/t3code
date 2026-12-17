@@ -61,6 +61,7 @@ export type EnsureWslNodePtyResult =
       readonly nodePath: string;
       readonly resolvedPath: string;
       readonly t3Home: string | null;
+      readonly proxyEnv?: Readonly<Record<string, string>>;
     }
   | {
       readonly ok: false;
@@ -74,6 +75,7 @@ export type ProbeWslRuntimeResult =
       readonly ok: true;
       readonly resolvedPath: string;
       readonly t3Home: string | null;
+      readonly proxyEnv?: Readonly<Record<string, string>>;
     }
   | {
       readonly ok: false;
@@ -456,10 +458,34 @@ const formatNodePtyProbeFailureReason = (exitCode: number): string | null =>
     ? "WSL support is missing from this KQ Code build: the packaged Linux node-pty binary was not included. Install a build that includes WSL support."
     : null;
 
+const WSL_LOGIN_SHELL_PROXY_ENV_NAMES = [
+  "HTTP_PROXY",
+  "http_proxy",
+  "HTTPS_PROXY",
+  "https_proxy",
+  "ALL_PROXY",
+  "all_proxy",
+  "NO_PROXY",
+  "no_proxy",
+  "NODE_USE_ENV_PROXY",
+] as const;
+const WSL_LOGIN_SHELL_PROXY_ENV_NAME_SET: ReadonlySet<string> = new Set(
+  WSL_LOGIN_SHELL_PROXY_ENV_NAMES,
+);
+const WSL_PROXY_ENV_PREFIX = "wslProxyEnv:";
+
 // Capture login-shell PATH because the server launches provider CLIs by name.
 const RESOLVED_PATH_LINE = `printf 'resolvedPath:%s\\n' "$PATH"`;
 // wsl.exe --exec skips the profile, so the server only sees a profile-exported T3CODE_HOME if passed on.
 const T3_HOME_LINE = `printf 't3Home:%s\\n' "\${T3CODE_HOME:-}"`;
+// wsl.exe --exec also skips /etc/profile.d proxy scripts, so capture login-shell proxy vars too.
+const PROXY_ENV_LINES = [
+  `for _t3_var in ${WSL_LOGIN_SHELL_PROXY_ENV_NAMES.join(" ")}; do`,
+  '  eval "_t3_val=\\${${_t3_var}:-}"',
+  '  if [ -n "$_t3_val" ]; then printf \'wslProxyEnv:%s=%s\\n\' "$_t3_var" "$_t3_val"; fi',
+  "done",
+  "unset _t3_var _t3_val",
+].join("\n");
 
 const NODE_PTY_PROBE_SCRIPT = (
   linuxServerDir: string,
@@ -467,6 +493,7 @@ const NODE_PTY_PROBE_SCRIPT = (
 printf 'nodeVersion:%s\\n' "$(node -p 'process.versions.node' 2>/dev/null)"
 ${RESOLVED_PATH_LINE}
 ${T3_HOME_LINE}
+${PROXY_ENV_LINES}
 cd ${shellQuote(linuxServerDir)} && node <<'NODE' >/dev/null 2>&1
 // The WSL Node can't read inside app.asar, so confirm what the server needs is
 // unpacked on the real filesystem before reporting the backend healthy. Exit 3
@@ -495,7 +522,7 @@ NODE`;
 // Resolve version-managed Node for providers without making runtime readiness depend on it.
 // The install script already ran the staged t3, so running it again here only adds a second startup.
 export const buildWslRuntimeProbeScript = () =>
-  `bash -lc ${shellQuote(`${buildWslNodeEnvPreamble()}${RESOLVED_PATH_LINE}\n${T3_HOME_LINE}`)} 2>/dev/null || ${RESOLVED_PATH_LINE}`;
+  `bash -lc ${shellQuote(`${buildWslNodeEnvPreamble()}${RESOLVED_PATH_LINE}\n${T3_HOME_LINE}\n${PROXY_ENV_LINES}`)} 2>/dev/null || (\n${RESOLVED_PATH_LINE}\n${PROXY_ENV_LINES}\n)`;
 
 const TOOLCHAIN_CHECK_SCRIPT = [
   "for tool in node make g++ python3; do",
@@ -569,6 +596,22 @@ export const parseResolvedPath = (stdout: string): string | null => {
 // Relative values are ignored: the runtime scripts and the server would resolve them from different cwds.
 const parseT3Home = (stdout: string): string | null => parseAbsolutePathField(stdout, "t3Home");
 
+export const parseWslProxyEnv = (stdout: string): Readonly<Record<string, string>> => {
+  const result: Record<string, string> = {};
+  for (const line of stdout.split("\n")) {
+    if (!line.startsWith(WSL_PROXY_ENV_PREFIX)) continue;
+    const entry = line.slice(WSL_PROXY_ENV_PREFIX.length).replace(/\r$/, "");
+    const equalsIndex = entry.indexOf("=");
+    if (equalsIndex <= 0) continue;
+    const name = entry.slice(0, equalsIndex);
+    if (!WSL_LOGIN_SHELL_PROXY_ENV_NAME_SET.has(name)) continue;
+    const value = entry.slice(equalsIndex + 1);
+    if (value.length === 0 || value.includes("\0")) continue;
+    result[name] = value;
+  }
+  return result;
+};
+
 const formatMissingToolsReason = (
   report: ToolchainReport,
   requiredRange: string | null,
@@ -630,7 +673,12 @@ const probeWslRuntimeImpl = Effect.fn("DesktopWslEnvironment.probeWslRuntimeImpl
       reason: "WSL login-shell PATH could not be resolved during backend preflight.",
     } as const;
   }
-  return { ok: true, resolvedPath, t3Home: parseT3Home(probe.stdout) } as const;
+  return {
+    ok: true,
+    resolvedPath,
+    t3Home: parseT3Home(probe.stdout),
+    proxyEnv: parseWslProxyEnv(probe.stdout),
+  } as const;
 });
 
 const ensureNodePtyImpl = Effect.fn("DesktopWslEnvironment.ensureNodePtyImpl")(function* (
@@ -651,6 +699,7 @@ const ensureNodePtyImpl = Effect.fn("DesktopWslEnvironment.ensureNodePtyImpl")(f
   const nodePath = parseNodePath(probe.stdout);
   const resolvedPath = parseResolvedPath(probe.stdout);
   const t3Home = parseT3Home(probe.stdout);
+  const proxyEnv = parseWslProxyEnv(probe.stdout);
 
   const transportFailureReason = formatWslShellTransportFailureReason(probe.transportFailure);
   if (transportFailureReason !== null) {
@@ -717,7 +766,7 @@ const ensureNodePtyImpl = Effect.fn("DesktopWslEnvironment.ensureNodePtyImpl")(f
         fatal: true,
       } as const;
     }
-    return { ok: true, nodePath, resolvedPath, t3Home } as const;
+    return { ok: true, nodePath, resolvedPath, t3Home, proxyEnv } as const;
   }
 
   if (options.allowBuild !== true) {
@@ -790,7 +839,7 @@ const ensureNodePtyImpl = Effect.fn("DesktopWslEnvironment.ensureNodePtyImpl")(f
       retryLimit: BUILD_TRANSPORT_RETRY_LIMIT,
     } as const;
   }
-  if (build.exitCode === 0) return { ok: true, nodePath, resolvedPath, t3Home } as const;
+  if (build.exitCode === 0) return { ok: true, nodePath, resolvedPath, t3Home, proxyEnv } as const;
   const trimmedTail = `${build.stdout}${build.stderr}`.trim().slice(-500);
   return {
     ok: false,

@@ -976,6 +976,15 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("caffeinate sleep prevent stay awake power laptop lid inhibit")],
   },
   {
+    id: "keep-awake-while-running",
+    title: msg("Keep awake while running"),
+    to: "/settings/maintenance",
+    scope: "environment-defaults",
+    searchTerms: [
+      msg("caffeinate sleep prevent stay awake power laptop lid inhibit always running"),
+    ],
+  },
+  {
     id: "background-activity",
     title: msg("Background activity"),
     to: "/settings/maintenance",
@@ -1521,7 +1530,9 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Subagent routing"),
     to: "/settings/projects",
     scope: "project-defaults",
-    searchTerms: [msg("subagent route routing delegate model provider dispatch rules")],
+    searchTerms: [
+      msg("subagent route routing delegate model provider dispatch rules prompt instructions"),
+    ],
   },
   {
     id: "project-actions",

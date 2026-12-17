@@ -45,6 +45,7 @@ import {
   type ProjectId,
   findEnabledSubagentRoute,
   listEnabledSubagentRoutes,
+  normalizeSubagentRoutingRules,
   type SubagentRoute,
   type OrchestratorMcpThreadDetail,
   type OrchestratorMcpThreadForceStopInput,
@@ -3135,12 +3136,14 @@ const make = Effect.gen(function* () {
       const inherited = parent?.thread.modelSelection;
       const searchTerms =
         input.search?.normalize("NFD").toLowerCase().split(/\s+/).filter(Boolean) ?? [];
-      const subagentRoutes: ReadonlyArray<OrchestratorMcpSubagentRoute> =
+      const resolvedProjectSettings =
         parent === undefined
+          ? undefined
+          : resolveProjectSettings(settings, parent.thread.projectId).settings;
+      const subagentRoutes: ReadonlyArray<OrchestratorMcpSubagentRoute> =
+        resolvedProjectSettings === undefined
           ? []
-          : listEnabledSubagentRoutes(
-              resolveProjectSettings(settings, parent.thread.projectId).settings.subagentRoutes,
-            ).map((route) => ({
+          : listEnabledSubagentRoutes(resolvedProjectSettings.subagentRoutes).map((route) => ({
               name: route.name,
               description: route.description,
               providerInstanceId: route.providerInstanceId,
@@ -3149,6 +3152,10 @@ const make = Effect.gen(function* () {
                 ? {}
                 : { options: [...route.options] }),
             }));
+      const subagentRoutingRules =
+        resolvedProjectSettings === undefined
+          ? undefined
+          : normalizeSubagentRoutingRules(resolvedProjectSettings.subagentRoutingRules);
       const reusableSubagents: ReadonlyArray<OrchestratorMcpReusableSubagent> =
         parent === undefined
           ? []
@@ -3258,6 +3265,7 @@ const make = Effect.gen(function* () {
         runtimeMode: limits.runtimeMode,
         interactionMode: limits.interactionMode,
         ...(subagentRoutes.length === 0 ? {} : { subagentRoutes }),
+        ...(subagentRoutingRules === undefined ? {} : { subagentRoutingRules }),
         ...(reusableSubagents.length === 0 ? {} : { reusableSubagents }),
         providers: providers.map((provider) => {
           // Snapshots list instances any project enables; delegate_task checks the caller's project.

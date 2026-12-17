@@ -1,20 +1,25 @@
-import { SUBAGENT_ROUTES_MAX_COUNT, type SubagentRoute } from "@t3tools/contracts";
+import {
+  SUBAGENT_ROUTES_MAX_COUNT,
+  SUBAGENT_ROUTING_RULES_MAX_LENGTH,
+  type SubagentRoute,
+} from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import { PlusIcon, RouteIcon, SettingsIcon, Trash2Icon } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { providerInstanceEntriesFor } from "../../providerInstances";
 import { useEnvironmentProviders, useEnvironments } from "../../state/environments";
 import { EMPTY_SERVER_PROVIDERS } from "../../state/server";
 import { Button } from "../ui/button";
 import { Switch } from "../ui/switch";
+import { Textarea } from "../ui/textarea";
 import { ProjectSubagentRouteDialog } from "./ProjectSubagentRouteDialog";
 import {
   removeSubagentRoute,
   toggleSubagentRoute,
   upsertSubagentRoute,
 } from "./projectSubagentRoutes.logic";
-import { SettingsRow, SettingsSection } from "./settingsLayout";
+import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSettingsScope } from "./SettingsScopeContext";
 import {
   useScopedSettings,
@@ -25,11 +30,16 @@ import {
 
 export function ProjectSubagentRoutesSettings() {
   const gt = useGT();
-  const { scope, target, connectedEnvironments } = useSettingsScope();
+  const { scope, target, targets, connectedEnvironments } = useSettingsScope();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const canWriteSettings = useScopedSettingsWriteAllowed();
   const mixed = useScopedSettingsMixed(["subagentRoutes"]);
+  const rulesMixed = useScopedSettingsMixed(["subagentRoutingRules"]);
+  const rulesEdited = useRef(false);
+  const scopeKey = targets
+    .map((entry) => `${entry.environmentId}:${entry.projectId ?? ""}`)
+    .join(",");
   const { environments } = useEnvironments();
   const providersByEnvironment = useEnvironmentProviders();
   const representative = target
@@ -42,6 +52,7 @@ export function ProjectSubagentRoutesSettings() {
   const entries = providerInstanceEntriesFor(providers, settings, target?.projectId ?? null);
 
   const routes = settings.subagentRoutes ?? [];
+  const rules = settings.subagentRoutingRules ?? "";
   const isProjectScope = scope.kind === "project" || scope.kind === "checkout";
   const unavailable = connectedEnvironments.length === 0;
   const disabled = unavailable || !canWriteSettings;
@@ -71,6 +82,56 @@ export function ProjectSubagentRoutesSettings() {
   return (
     <>
       <SettingsSection id="project-subagent-routes" title={gt`Subagent routing`}>
+        <SettingsRow
+          serverScoped
+          settingKeys={["subagentRoutingRules"]}
+          mixed={rulesMixed}
+          title={gt`General delegation rules`}
+          description={
+            isProjectScope
+              ? gt`Injected into the primary agent's context on every turn for this project.`
+              : gt`Default delegation rules injected into the primary agent's context on every turn across projects. Individual projects can override them.`
+          }
+          resetAction={
+            rulesMixed || rules !== "" ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset general delegation rules to default`}
+                disabled={disabled}
+                onClick={() => {
+                  rulesEdited.current = false;
+                  updateSettings({ subagentRoutingRules: "" });
+                }}
+              />
+            ) : null
+          }
+        >
+          <div className="mt-3 max-w-2xl pb-3.5">
+            <Textarea
+              key={`${scopeKey}:${rulesMixed}:${rules}`}
+              aria-label={gt`General delegation rules`}
+              rows={4}
+              maxLength={SUBAGENT_ROUTING_RULES_MAX_LENGTH}
+              disabled={disabled}
+              defaultValue={rulesMixed ? "" : rules}
+              placeholder={
+                rulesMixed
+                  ? gt`Mixed. Enter rules to apply to all selected targets.`
+                  : gt`e.g. Always delegate code review to the reviewer subagent before building or committing.`
+              }
+              onChange={() => {
+                rulesEdited.current = true;
+              }}
+              onBlur={(event) => {
+                const value = event.target.value.trim();
+                if (!disabled && rulesEdited.current && (rulesMixed || value !== rules)) {
+                  updateSettings({ subagentRoutingRules: value });
+                }
+                rulesEdited.current = false;
+              }}
+            />
+          </div>
+        </SettingsRow>
+
         <SettingsRow
           serverScoped
           settingKeys={["subagentRoutes"]}

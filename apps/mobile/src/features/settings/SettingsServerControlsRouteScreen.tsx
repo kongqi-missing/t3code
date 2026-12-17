@@ -584,6 +584,21 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                       onValueChange={(value) => write({ keepAwakeWhileAgentsWork: value })}
                     />
                   </View>
+                  <View className="border-t border-border-subtle">
+                    <SettingsSwitchRow
+                      icon="bolt.circle"
+                      label={gt`Keep awake while running`}
+                      subtitle={managedSubtitle(
+                        "keepAwakeWhileRunning",
+                        projectSelected
+                          ? gt`Environment-wide setting. Select All projects to change it.`
+                          : gt`Stop the computer from sleeping while KQ Code is running. Closing a laptop lid still sleeps it.`,
+                      )}
+                      value={uniform("keepAwakeWhileRunning")}
+                      disabled={disabledFor("keepAwakeWhileRunning")}
+                      onValueChange={(value) => write({ keepAwakeWhileRunning: value })}
+                    />
+                  </View>
                 </SettingsSection>
               </>
             ) : null}

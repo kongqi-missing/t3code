@@ -258,6 +258,7 @@ it.layer(
       ServerSettings.layerTest({
         projectSettingsOverrides: {
           [projectId]: {
+            subagentRoutingRules: "  Always review changes with Reviewer before building.  ",
             subagentRoutes: [
               {
                 id: "route-review",
@@ -333,6 +334,10 @@ it.layer(
         };
 
         const resolvedPrimary = yield* policy.resolve({ thread: primary, modelSelection });
+        assert.equal(
+          resolvedPrimary.subagentRoutingRules,
+          "Always review changes with Reviewer before building.",
+        );
         assert.deepEqual(resolvedPrimary.subagentRoutes, [
           {
             name: "Reviewer",
@@ -344,6 +349,7 @@ it.layer(
 
         const resolvedSubagent = yield* policy.resolve({ thread: subagent, modelSelection });
         assert.isUndefined(resolvedSubagent.subagentRoutes);
+        assert.isUndefined(resolvedSubagent.subagentRoutingRules);
       }),
   );
 });

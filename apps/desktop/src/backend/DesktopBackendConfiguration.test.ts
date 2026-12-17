@@ -384,7 +384,15 @@ describe("DesktopBackendConfiguration", () => {
           },
           probeRuntime: () => {
             probeCount += 1;
-            return { ok: true, resolvedPath, t3Home };
+            return {
+              ok: true,
+              resolvedPath,
+              t3Home,
+              proxyEnv: {
+                HTTPS_PROXY: "http://172.21.16.1:7890",
+                https_proxy: "http://172.21.16.1:7890",
+              },
+            };
           },
           ensureNodePty: () => {
             throw new Error("the staged runtime must not probe for node-pty");
@@ -419,6 +427,8 @@ describe("DesktopBackendConfiguration", () => {
             "env",
             `PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:${resolvedPath}`,
             `T3CODE_HOME=${t3Home}`,
+            "HTTPS_PROXY=http://172.21.16.1:7890",
+            "https_proxy=http://172.21.16.1:7890",
             `${linuxAppRoot}/t3`,
             "--bootstrap-fd",
             "0",
@@ -488,6 +498,10 @@ describe("DesktopBackendConfiguration", () => {
               nodePath: "/usr/bin/node",
               resolvedPath: "/usr/bin:/bin",
               t3Home: null,
+              proxyEnv: {
+                HTTP_PROXY: "http://172.21.16.1:7890",
+                NO_PROXY: "localhost,127.0.0.1",
+              },
             };
           },
         }),
@@ -499,6 +513,8 @@ describe("DesktopBackendConfiguration", () => {
 
           assert.deepEqual(observedNodePtyRoots, [mountedAppRoot]);
           assert.equal(config.entryPath, mountedEntryPath);
+          assert.include(config.args, "HTTP_PROXY=http://172.21.16.1:7890");
+          assert.include(config.args, "NO_PROXY=localhost,127.0.0.1");
           assert.include(config.args, "/usr/bin/node");
           assert.include(config.args, `${mountedAppRoot}/apps/server/dist/bin.mjs`);
           assert.isUndefined(config.wslRuntimeId);

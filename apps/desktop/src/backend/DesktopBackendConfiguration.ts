@@ -301,6 +301,7 @@ interface WslPreflightSuccess {
   readonly runtime: WslPreflightRuntime;
   readonly resolvedPath: string;
   readonly t3Home: string | null;
+  readonly proxyEnv: Readonly<Record<string, string>>;
   readonly runtimeId?: string;
 }
 
@@ -447,6 +448,7 @@ const runWslPreflight = Effect.fn("desktop.backendConfiguration.wslPreflight")(f
           runtime: { kind: "executable", entryPath: `${runtime.linuxAppRoot}/t3` },
           resolvedPath: stagedProbe.resolvedPath,
           t3Home: stagedProbe.t3Home,
+          proxyEnv: stagedProbe.proxyEnv ?? {},
           runtimeId: input.runtimeArchive.runtimeId,
         } as const;
       }
@@ -494,6 +496,7 @@ const runWslPreflight = Effect.fn("desktop.backendConfiguration.wslPreflight")(f
     },
     resolvedPath: nodePtyResult.resolvedPath,
     t3Home: nodePtyResult.t3Home,
+    proxyEnv: nodePtyResult.proxyEnv ?? {},
   } as const;
 });
 
@@ -761,6 +764,10 @@ const resolveWslStartConfig = Effect.fn("desktop.backendConfiguration.resolveWsl
       ? [runtime.entryPath]
       : [runtime.nodePath, runtime.linuxEntryPath];
 
+  const proxyEnvArgs = Object.entries(preflight.proxyEnv)
+    .filter(([, value]) => value.length > 0)
+    .map(([name, value]) => `${name}=${value}`);
+
   return {
     ...baseConfig,
     args: [
@@ -772,6 +779,7 @@ const resolveWslStartConfig = Effect.fn("desktop.backendConfiguration.resolveWsl
       "env",
       `PATH=${launchPath}`,
       ...(preflight.t3Home === null ? [] : [`T3CODE_HOME=${preflight.t3Home}`]),
+      ...proxyEnvArgs,
       ...command,
       "--bootstrap-fd",
       "0",

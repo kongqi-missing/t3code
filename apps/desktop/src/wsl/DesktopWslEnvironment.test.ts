@@ -24,6 +24,7 @@ import {
   buildWslRuntimePruneScript,
   buildWslRuntimeProbeScript,
   parseResolvedPath,
+  parseWslProxyEnv,
   parseWslRuntimeRoot,
   windowsToWslPathImpl,
 } from "./DesktopWslEnvironment.ts";
@@ -181,6 +182,28 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
     const provider = runShell(`export PATH=${sh(resolvedPath ?? "")}\nnode provider.js`);
     expect(provider.status, provider.stderr).toBe(0);
     expect(provider.stdout).toBe("linux-node-provider\n");
+  });
+
+  it("captures login-shell proxy variables without evaluating their values", () => {
+    const result = runShell(
+      [
+        "export HTTP_PROXY='http://172.21.16.1:7890'",
+        "export https_proxy='http://user:p=ass@172.21.16.1:7890'",
+        "export NO_PROXY='localhost,127.0.0.1,172.16.0.0/16'",
+        "export ALL_PROXY='socks5://$(echo should-not-run):1080'",
+        "export UNRELATED_SECRET='do-not-capture'",
+        'bash() { eval "$2"; }',
+        buildWslRuntimeProbeScript(),
+      ].join("\n"),
+    );
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(parseWslProxyEnv(result.stdout)).toEqual({
+      HTTP_PROXY: "http://172.21.16.1:7890",
+      https_proxy: "http://user:p=ass@172.21.16.1:7890",
+      NO_PROXY: "localhost,127.0.0.1,172.16.0.0/16",
+      ALL_PROXY: "socks5://$(echo should-not-run):1080",
+    });
   });
 
   it("reuses a warm cache without touching the archive", () => {
@@ -417,6 +440,26 @@ describe("windowsToWslPathImpl", () => {
   );
 });
 
+describe("parseWslProxyEnv", () => {
+  it("parses whitelisted proxy variables and ignores unknown or malformed entries", () => {
+    const stdout = [
+      "noise:ignored",
+      "wslProxyEnv:HTTP_PROXY=http://172.21.16.1:7890\r",
+      "wslProxyEnv:https_proxy=http://u:a=b@172.21.16.1:7890",
+      "wslProxyEnv:NO_PROXY=localhost,127.0.0.1",
+      "wslProxyEnv:LD_PRELOAD=/tmp/evil.so",
+      "wslProxyEnv:ALL_PROXY=",
+      "wslProxyEnv:no_proxy=bad\0value",
+    ].join("\n");
+
+    assert.deepStrictEqual(parseWslProxyEnv(stdout), {
+      HTTP_PROXY: "http://172.21.16.1:7890",
+      https_proxy: "http://u:a=b@172.21.16.1:7890",
+      NO_PROXY: "localhost,127.0.0.1",
+    });
+  });
+});
+
 describe("ensureNodePty", () => {
   it.effect("isolates stdin on FD 9 while bash -l initializes", () =>
     Effect.gen(function* () {
@@ -428,6 +471,8 @@ describe("ensureNodePty", () => {
             "nodeVersion:26.13.0",
             "resolvedPath:/home/user/.nvm/versions/node/v26.13.0/bin:/usr/bin",
             "t3Home:",
+            "wslProxyEnv:HTTPS_PROXY=http://172.21.16.1:7890",
+            "wslProxyEnv:https_proxy=http://172.21.16.1:7890",
           ].join("\n") + "\n",
         ),
       );
@@ -493,6 +538,10 @@ describe("ensureNodePty", () => {
       );
 
       assert.isTrue(result.ok);
+      assert.deepStrictEqual(result.proxyEnv, {
+        HTTPS_PROXY: "http://172.21.16.1:7890",
+        https_proxy: "http://172.21.16.1:7890",
+      });
       const wslCommands = spawned.filter(
         (command) => command._tag === "StandardCommand" && command.command === "wsl.exe",
       );

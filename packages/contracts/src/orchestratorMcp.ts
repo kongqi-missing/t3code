@@ -947,6 +947,7 @@ export const OrchestratorMcpCapabilitiesResult = Schema.Struct({
   interactionMode: ProviderInteractionMode,
   providers: Schema.Array(OrchestratorMcpProviderCapability),
   subagentRoutes: Schema.optional(Schema.Array(OrchestratorMcpSubagentRoute)),
+  subagentRoutingRules: Schema.optional(TrimmedNonEmptyString),
   reusableSubagents: Schema.optional(Schema.Array(OrchestratorMcpReusableSubagent)),
   features: Schema.Struct({
     appOwnedSubagents: Schema.Boolean,

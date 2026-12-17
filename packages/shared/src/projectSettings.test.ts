@@ -6,6 +6,8 @@ import {
   ProviderInstanceId,
   SubagentRoute,
   SubagentRoutes,
+  SUBAGENT_ROUTING_RULES_MAX_LENGTH,
+  SubagentRoutingRules,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
@@ -461,5 +463,32 @@ describe("project-scoped subagentRoutes", () => {
 
     expect(resolvedB.sources.subagentRoutes).toBe("environment");
     expect(resolvedB.settings.subagentRoutes).toEqual([globalRoute]);
+  });
+
+  it("resolves per-project subagent routing rules independently and enforces max length", () => {
+    const decodeRules = Schema.decodeUnknownSync(SubagentRoutingRules);
+    expect(decodeRules("  Always review diffs before building.  ")).toBe(
+      "Always review diffs before building.",
+    );
+    expect(() => decodeRules("x".repeat(SUBAGENT_ROUTING_RULES_MAX_LENGTH + 1))).toThrow();
+
+    const settings = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      subagentRoutingRules: "Default global delegation policy.",
+      projectSettingsOverrides: {
+        [projectId]: {
+          subagentRoutingRules: "Always dispatch code review to Reviewer before building.",
+        },
+      },
+    });
+
+    const resolvedA = resolveProjectSettings(settings, projectId);
+    const resolvedB = resolveProjectSettings(settings, otherProjectId);
+
+    expect(resolvedA.sources.subagentRoutingRules).toBe("project");
+    expect(resolvedA.settings.subagentRoutingRules).toBe(
+      "Always dispatch code review to Reviewer before building.",
+    );
+    expect(resolvedB.sources.subagentRoutingRules).toBe("environment");
+    expect(resolvedB.settings.subagentRoutingRules).toBe("Default global delegation policy.");
   });
 });

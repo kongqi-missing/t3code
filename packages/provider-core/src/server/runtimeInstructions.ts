@@ -26,7 +26,10 @@ export function buildRuntimeInstructions(runtime: {
   readonly pullRequestLinking?: boolean;
   /** Adds the folder list of a multi-folder thread and project subagent routes. */
   readonly runtimePolicy?:
-    | Pick<ProviderAdapterV2RuntimePolicy, "cwd" | "workspace" | "subagentRoutes">
+    | Pick<
+        ProviderAdapterV2RuntimePolicy,
+        "cwd" | "workspace" | "subagentRoutes" | "subagentRoutingRules"
+      >
     | undefined;
 }): string {
   const harness = toSingleLine(runtime.harness);
@@ -116,9 +119,12 @@ export function buildWorkspaceInstructions(
   );
 }
 
-// Codex truncates context entries over 4,000 bytes; keep the route table comfortably under that cap.
-const SUBAGENT_ROUTES_INSTRUCTIONS_MAX_BYTES = 3_200;
+// Codex truncates context entries over 4,000 bytes; keep the route block comfortably under that cap.
+const SUBAGENT_ROUTES_INSTRUCTIONS_MAX_BYTES = 3_600;
+const SUBAGENT_ROUTING_RULES_MIN_SHARED_BYTES = 1_800;
 const SUBAGENT_ROUTE_DESCRIPTION_PROMPT_MAX_LENGTH = 240;
+// Control characters other than tab and newline cannot appear inside the multi-line rules prompt.
+const NON_NEWLINE_CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g;
 
 function sanitizeRouteField(value: string, maxLength: number): string {
   const chars = Array.from(
@@ -126,6 +132,35 @@ function sanitizeRouteField(value: string, maxLength: number): string {
   );
   if (chars.length <= maxLength) return chars.join("");
   return `${chars.slice(0, maxLength - 1).join("")}…`;
+}
+
+function sanitizeRoutingRules(value: string): string {
+  return value
+    .replaceAll("\r\n", "\n")
+    .replaceAll(/[\r\u2028\u2029]/g, "\n")
+    .replaceAll(NON_NEWLINE_CONTROL_CHARS, " ")
+    .replaceAll("<", "‹")
+    .replaceAll(">", "›")
+    .replaceAll("`", "'")
+    .trim();
+}
+
+function truncateUtf8(value: string, maxBytes: number): string {
+  if (maxBytes <= 0) return "";
+  if (byteLength(value) <= maxBytes) return value;
+  const ellipsis = "…";
+  const ellipsisBytes = byteLength(ellipsis);
+  if (maxBytes <= ellipsisBytes) return "";
+  const limit = maxBytes - ellipsisBytes;
+  let used = 0;
+  let result = "";
+  for (const char of value) {
+    const charBytes = byteLength(char);
+    if (used + charBytes > limit) break;
+    result += char;
+    used += charBytes;
+  }
+  return `${result.trimEnd()}${ellipsis}`;
 }
 
 function formatRouteTargetHint(route: {
@@ -139,17 +174,32 @@ function formatRouteTargetHint(route: {
   return `${sanitizeRouteField(route.providerInstanceId, 64)} / ${sanitizeRouteField(route.model, 96)}`;
 }
 
-/** Lists enabled project subagent routes. Empty when none are configured, costing zero context bytes. */
+/** Lists project subagent routing rules and enabled routes. Empty when neither is configured, costing zero context bytes. */
 export function buildSubagentRoutesInstructions(
-  runtimePolicy: Pick<ProviderAdapterV2RuntimePolicy, "subagentRoutes">,
+  runtimePolicy: Pick<ProviderAdapterV2RuntimePolicy, "subagentRoutes" | "subagentRoutingRules">,
 ): string {
-  const routes = runtimePolicy.subagentRoutes;
-  if (routes === undefined || routes.length === 0) return "";
-  const head = [
-    "<subagent_routes>",
-    "Project subagent routes for `delegate_task`. Choose a route by its description and pass `route` by name. Omit provider/model unless the route leaves them to you:",
-  ];
-  const tail = ["</subagent_routes>"];
+  const routes = runtimePolicy.subagentRoutes ?? [];
+  const rawRules = runtimePolicy.subagentRoutingRules;
+  const sanitizedRules = rawRules === undefined ? "" : sanitizeRoutingRules(rawRules);
+  const hasRules = sanitizedRules.length > 0;
+  const hasRoutes = routes.length > 0;
+  if (!hasRules && !hasRoutes) return "";
+
+  const openTag = "<subagent_routes>";
+  const closeTag = "</subagent_routes>";
+  const rulesHeader = "General subagent delegation rules (apply on every turn):";
+  const routesHeader =
+    "Project subagent routes for `delegate_task`. Choose a route by its description and pass `route` by name. Omit provider/model unless the route leaves them to you:";
+
+  if (!hasRoutes) {
+    const fixedBytes = byteLength(`${openTag}\n${rulesHeader}\n\n${closeTag}`);
+    const rulesText = truncateUtf8(
+      sanitizedRules,
+      SUBAGENT_ROUTES_INSTRUCTIONS_MAX_BYTES - fixedBytes,
+    );
+    return [openTag, rulesHeader, rulesText, closeTag].join("\n");
+  }
+
   const entries = routes.map(
     (route) =>
       `- ${sanitizeRouteField(route.name, 64)} [${formatRouteTargetHint(route)}]: ${sanitizeRouteField(route.description, SUBAGENT_ROUTE_DESCRIPTION_PROMPT_MAX_LENGTH)}`,
@@ -157,6 +207,27 @@ export function buildSubagentRoutesInstructions(
   const overflowSuffix = (hiddenCount: number) =>
     `- Not listed: ${hiddenCount} more (call orchestrator_capabilities for the full list)`;
   const maxOverflowBytes = byteLength(overflowSuffix(entries.length)) + 1;
+
+  const head: Array<string> = [openTag];
+  if (hasRules) {
+    const allRoutesBytes = entries.reduce((sum, entry) => sum + byteLength(entry) + 1, 0);
+    const fixedBytes =
+      byteLength(`${openTag}\n${rulesHeader}\n\n\n${routesHeader}\n${closeTag}`) + maxOverflowBytes;
+    const availableForContent = Math.max(0, SUBAGENT_ROUTES_INSTRUCTIONS_MAX_BYTES - fixedBytes);
+    const rulesMaxBytes =
+      byteLength(sanitizedRules) + allRoutesBytes <= availableForContent
+        ? availableForContent
+        : Math.max(
+            Math.min(SUBAGENT_ROUTING_RULES_MIN_SHARED_BYTES, availableForContent),
+            availableForContent - allRoutesBytes,
+          );
+    const rulesText = truncateUtf8(sanitizedRules, rulesMaxBytes);
+    head.push(rulesHeader, rulesText, "", routesHeader);
+  } else {
+    head.push(routesHeader);
+  }
+
+  const tail = [closeTag];
   let budget =
     SUBAGENT_ROUTES_INSTRUCTIONS_MAX_BYTES -
     byteLength([...head, ...tail].join("\n")) -
@@ -169,4 +240,22 @@ export function buildSubagentRoutesInstructions(
   }
   const hidden = entries.length - shown.length;
   return [...head, ...shown, ...(hidden > 0 ? [overflowSuffix(hidden)] : []), ...tail].join("\n");
+}
+
+/** Standalone general subagent routing rules block for adapters that deduplicate runtimeInstructions across turns. */
+export function buildSubagentRoutingRulesInstructions(
+  runtimePolicy: Pick<ProviderAdapterV2RuntimePolicy, "subagentRoutingRules">,
+): string {
+  const rawRules = runtimePolicy.subagentRoutingRules;
+  const sanitizedRules = rawRules === undefined ? "" : sanitizeRoutingRules(rawRules);
+  if (sanitizedRules.length === 0) return "";
+  const openTag = "<subagent_routing_rules>";
+  const closeTag = "</subagent_routing_rules>";
+  const header = "General subagent delegation rules (apply on every turn):";
+  const fixedBytes = byteLength(`${openTag}\n${header}\n\n${closeTag}`);
+  const rulesText = truncateUtf8(
+    sanitizedRules,
+    SUBAGENT_ROUTES_INSTRUCTIONS_MAX_BYTES - fixedBytes,
+  );
+  return [openTag, header, rulesText, closeTag].join("\n");
 }

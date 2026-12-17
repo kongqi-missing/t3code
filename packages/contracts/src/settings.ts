@@ -45,7 +45,7 @@ import {
 } from "./model.ts";
 import { ModelSelection } from "./modelSelection.ts";
 import { ProjectScript, type ProjectMutation } from "./project.ts";
-import { SubagentRoutes } from "./subagentRouting.ts";
+import { SubagentRoutes, SubagentRoutingRules } from "./subagentRouting.ts";
 import { DEFAULT_RUNTIME_MODE, RuntimeMode } from "./providerPolicy.ts";
 import { BrowserProfile, BrowserProfileId, DEFAULT_BROWSER_PROFILE_ID } from "./browserProfile.ts";
 import {
@@ -1278,6 +1278,7 @@ export const PROJECT_SCOPED_SERVER_SETTING_KEYS = [
   "mcpServers",
   "disabledSkills",
   "subagentRoutes",
+  "subagentRoutingRules",
 ] as const;
 export type ProjectScopedServerSettingKey = (typeof PROJECT_SCOPED_SERVER_SETTING_KEYS)[number];
 
@@ -1323,6 +1324,7 @@ export const ProjectSettingsOverrides = Schema.Struct({
   mcpServers: ForwardCompatibleOptional(McpServerProjectOverrides),
   disabledSkills: ForwardCompatibleOptional(DisabledSkillsProjectOverride),
   subagentRoutes: ForwardCompatibleOptional(SubagentRoutes),
+  subagentRoutingRules: ForwardCompatibleOptional(SubagentRoutingRules),
 } satisfies Record<ProjectScopedServerSettingKey | "providerInstances", unknown>);
 export type ProjectSettingsOverrides = typeof ProjectSettingsOverrides.Type;
 
@@ -1484,6 +1486,8 @@ export const ServerSettings = Schema.Struct({
   ),
   /** Holds an OS sleep inhibitor while any run is active; closing a laptop lid still sleeps it. */
   keepAwakeWhileAgentsWork: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  /** Holds an OS sleep inhibitor while the server is running; closing a laptop lid still sleeps it. */
+  keepAwakeWhileRunning: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** New KQ Connect device keys wait for approval from someone already trusted here. */
   requireConnectDeviceApproval: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(false)),
@@ -1734,6 +1738,8 @@ export const ServerSettings = Schema.Struct({
   disabledSkills: DisabledSkills.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   /** Project-scoped subagent routing rules; primary agents choose routes by description. */
   subagentRoutes: SubagentRoutes.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  /** Project-scoped general subagent delegation instructions injected into primary agent turns. */
+  subagentRoutingRules: SubagentRoutingRules.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
 });
 export type ServerSettings = typeof ServerSettings.Type;
 
@@ -2241,6 +2247,7 @@ export const ServerSettingsPatch = Schema.Struct({
   enableProviderUpdateChecks: Schema.optionalKey(Schema.Boolean),
   continueThreadsAfterServerUpdate: Schema.optionalKey(Schema.Boolean),
   keepAwakeWhileAgentsWork: Schema.optionalKey(Schema.Boolean),
+  keepAwakeWhileRunning: Schema.optionalKey(Schema.Boolean),
   requireConnectDeviceApproval: Schema.optionalKey(Schema.Boolean),
   enableAgentBrowserAccess: Schema.optionalKey(Schema.Boolean),
   enablePreviewTunnel: Schema.optionalKey(Schema.Boolean),
@@ -2395,6 +2402,7 @@ export const ServerSettingsPatch = Schema.Struct({
   mcpServers: Schema.optionalKey(Schema.Record(McpServerName, Schema.NullOr(McpServerConfig))),
   disabledSkills: Schema.optionalKey(DisabledSkills),
   subagentRoutes: Schema.optionalKey(SubagentRoutes),
+  subagentRoutingRules: Schema.optionalKey(SubagentRoutingRules),
 });
 export type ServerSettingsPatch = typeof ServerSettingsPatch.Type;
 

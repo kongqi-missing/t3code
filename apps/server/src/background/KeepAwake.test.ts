@@ -8,29 +8,113 @@ import * as TestClock from "effect/testing/TestClock";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as KeepAwake from "./KeepAwake.ts";
 
-describe("KeepAwake.holdWhileWanted", () => {
+describe("KeepAwake.holdForPolicy", () => {
   it.effect("keeps one hold across a gap shorter than the grace and releases after it", () =>
     Effect.gen(function* () {
-      const wanted = yield* Queue.unbounded<boolean>();
+      const policy = yield* Queue.unbounded<KeepAwake.KeepAwakePolicy>();
+      const active = yield* Queue.unbounded<boolean>();
       const transitions = yield* Queue.unbounded<"held" | "released">();
       const hold = Effect.acquireRelease(Queue.offer(transitions, "held"), () =>
         Queue.offer(transitions, "released"),
       ).pipe(Effect.andThen(Effect.never), Effect.scoped);
-      yield* KeepAwake.holdWhileWanted(Stream.fromQueue(wanted), hold, "60 seconds").pipe(
-        Effect.forkScoped,
-      );
+      yield* KeepAwake.holdForPolicy(
+        Stream.fromQueue(policy),
+        Stream.fromQueue(active),
+        hold,
+        "60 seconds",
+      ).pipe(Effect.forkScoped);
 
-      yield* Queue.offer(wanted, true);
+      yield* Queue.offer(policy, { whileRunning: false, whileAgentsWork: true });
+      yield* Queue.offer(active, true);
       expect(yield* Queue.take(transitions)).toBe("held");
 
-      yield* Queue.offer(wanted, false);
+      yield* Queue.offer(active, false);
       yield* TestClock.adjust("30 seconds");
-      yield* Queue.offer(wanted, true);
+      yield* Queue.offer(active, true);
       yield* TestClock.adjust("120 seconds");
       expect(yield* Queue.size(transitions)).toBe(0);
 
-      yield* Queue.offer(wanted, false);
+      yield* Queue.offer(active, false);
       yield* TestClock.adjust("120 seconds");
+      expect(yield* Queue.take(transitions)).toBe("released");
+      expect(yield* Queue.size(transitions)).toBe(0);
+    }),
+  );
+
+  it.effect("holds immediately while running and releases immediately when turned off", () =>
+    Effect.gen(function* () {
+      const policy = yield* Queue.unbounded<KeepAwake.KeepAwakePolicy>();
+      const active = yield* Queue.unbounded<boolean>();
+      const transitions = yield* Queue.unbounded<"held" | "released">();
+      const hold = Effect.acquireRelease(Queue.offer(transitions, "held"), () =>
+        Queue.offer(transitions, "released"),
+      ).pipe(Effect.andThen(Effect.never), Effect.scoped);
+      yield* KeepAwake.holdForPolicy(
+        Stream.fromQueue(policy),
+        Stream.fromQueue(active),
+        hold,
+        "60 seconds",
+      ).pipe(Effect.forkScoped);
+
+      yield* Queue.offer(policy, { whileRunning: true, whileAgentsWork: false });
+      expect(yield* Queue.take(transitions)).toBe("held");
+
+      yield* Queue.offer(policy, { whileRunning: false, whileAgentsWork: false });
+      expect(yield* Queue.take(transitions)).toBe("released");
+      expect(yield* Queue.size(transitions)).toBe(0);
+    }),
+  );
+
+  it.effect("releases immediately when while-agents-work is disabled during an active run", () =>
+    Effect.gen(function* () {
+      const policy = yield* Queue.unbounded<KeepAwake.KeepAwakePolicy>();
+      const active = yield* Queue.unbounded<boolean>();
+      const transitions = yield* Queue.unbounded<"held" | "released">();
+      const hold = Effect.acquireRelease(Queue.offer(transitions, "held"), () =>
+        Queue.offer(transitions, "released"),
+      ).pipe(Effect.andThen(Effect.never), Effect.scoped);
+      yield* KeepAwake.holdForPolicy(
+        Stream.fromQueue(policy),
+        Stream.fromQueue(active),
+        hold,
+        "60 seconds",
+      ).pipe(Effect.forkScoped);
+
+      yield* Queue.offer(policy, { whileRunning: false, whileAgentsWork: true });
+      yield* Queue.offer(active, true);
+      expect(yield* Queue.take(transitions)).toBe("held");
+
+      yield* Queue.offer(policy, { whileRunning: false, whileAgentsWork: false });
+      expect(yield* Queue.take(transitions)).toBe("released");
+      expect(yield* Queue.size(transitions)).toBe(0);
+    }),
+  );
+
+  it.effect("keeps one hold when while-running takes over from an active agent run", () =>
+    Effect.gen(function* () {
+      const policy = yield* Queue.unbounded<KeepAwake.KeepAwakePolicy>();
+      const active = yield* Queue.unbounded<boolean>();
+      const transitions = yield* Queue.unbounded<"held" | "released">();
+      const hold = Effect.acquireRelease(Queue.offer(transitions, "held"), () =>
+        Queue.offer(transitions, "released"),
+      ).pipe(Effect.andThen(Effect.never), Effect.scoped);
+      yield* KeepAwake.holdForPolicy(
+        Stream.fromQueue(policy),
+        Stream.fromQueue(active),
+        hold,
+        "60 seconds",
+      ).pipe(Effect.forkScoped);
+
+      yield* Queue.offer(policy, { whileRunning: false, whileAgentsWork: true });
+      yield* Queue.offer(active, true);
+      expect(yield* Queue.take(transitions)).toBe("held");
+
+      yield* Queue.offer(policy, { whileRunning: true, whileAgentsWork: true });
+      yield* Queue.offer(active, false);
+      yield* TestClock.adjust("120 seconds");
+      expect(yield* Queue.size(transitions)).toBe(0);
+
+      yield* Queue.offer(policy, { whileRunning: false, whileAgentsWork: true });
       expect(yield* Queue.take(transitions)).toBe("released");
       expect(yield* Queue.size(transitions)).toBe(0);
     }),

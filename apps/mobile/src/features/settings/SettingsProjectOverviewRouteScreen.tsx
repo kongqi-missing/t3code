@@ -460,17 +460,28 @@ function ProjectOverviewContent(props: {
         const target = props.connectedTargets.find(
           (entry) => entry.environmentId === representative.environmentId,
         );
-        const routes = target
+        const resolved = target
           ? resolveProjectSettings(target.serverConfig.settings, representative.id).settings
-              .subagentRoutes
-          : [];
-        if (routes.length === 0) return null;
+          : null;
+        const routes = resolved?.subagentRoutes ?? [];
+        const rules = resolved?.subagentRoutingRules.trim() ?? "";
+        if (routes.length === 0 && rules === "") return null;
         return (
           <SettingsSection title={gt`Subagent routing`}>
+            {rules === "" ? null : (
+              <View className="gap-1 p-4">
+                <Text className="text-base text-foreground">{gt`General delegation rules`}</Text>
+                <Text className="text-sm leading-normal text-foreground-muted">{rules}</Text>
+              </View>
+            )}
             {routes.map((route, index) => (
               <View
                 key={route.id}
-                className={index === 0 ? "gap-1 p-4" : "gap-1 border-t border-border-subtle p-4"}
+                className={
+                  index === 0 && rules === ""
+                    ? "gap-1 p-4"
+                    : "gap-1 border-t border-border-subtle p-4"
+                }
               >
                 <Text className="text-base text-foreground">
                   {route.name}

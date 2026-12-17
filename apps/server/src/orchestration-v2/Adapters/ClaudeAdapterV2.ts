@@ -2829,6 +2829,8 @@ export function makeClaudeQueryOptions(input: {
   readonly workspace?: ProviderAdapter.ProviderAdapterV2RuntimePolicy["workspace"];
   /** Enabled project subagent routes exposed in the system prompt for primary threads. */
   readonly subagentRoutes?: ProviderAdapter.ProviderAdapterV2RuntimePolicy["subagentRoutes"];
+  /** General project subagent delegation rules exposed in the system prompt for primary threads. */
+  readonly subagentRoutingRules?: ProviderAdapter.ProviderAdapterV2RuntimePolicy["subagentRoutingRules"];
   readonly attachmentsDir?: string;
   readonly settings?: ClaudeSettings;
   readonly promptSuggestions?: boolean;
@@ -3009,6 +3011,10 @@ export function makeClaudeQueryOptions(input: {
               input.mcpServers?.[CLAUDE_T3_MCP_SERVER] === undefined
                 ? undefined
                 : input.subagentRoutes,
+            subagentRoutingRules:
+              input.mcpServers?.[CLAUDE_T3_MCP_SERVER] === undefined
+                ? undefined
+                : input.subagentRoutingRules,
           },
         }) +
           (input.mcpServers?.[CLAUDE_T3_MCP_SERVER] === undefined
@@ -4554,13 +4560,15 @@ export function claudeEffectiveQueryPolicyKey(
     readonly mcpServers?: ClaudeQueryOptions["mcpServers"];
     readonly sdkSettings?: ClaudeSdkSettings;
   },
-  // Folders and subagent routes are fixed when a query starts, so changes need a new one.
+  // Folders and subagent routes/rules are fixed when a query starts, so changes need a new one.
   workspace?: ProviderAdapter.ProviderAdapterV2RuntimePolicy["workspace"],
   subagentRoutes?: ProviderAdapter.ProviderAdapterV2RuntimePolicy["subagentRoutes"],
+  subagentRoutingRules?: ProviderAdapter.ProviderAdapterV2RuntimePolicy["subagentRoutingRules"],
 ): string {
   return JSON.stringify({
     workspace,
     subagentRoutes,
+    subagentRoutingRules,
     runtimePolicy: claudeRuntimeQueryPolicyKey({
       ...queryPolicy,
       ...(mcpOverrides.allowedTools === undefined
@@ -15190,6 +15198,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             mcpOverrides,
             turnInput.runtimePolicy.workspace,
             turnInput.runtimePolicy.subagentRoutes,
+            turnInput.runtimePolicy.subagentRoutingRules,
           );
           const queryPolicyKeyWithoutWorkspace = claudeEffectiveQueryPolicyKey(
             queryPolicy,
@@ -15432,6 +15441,9 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             ...(turnInput.runtimePolicy.subagentRoutes === undefined
               ? {}
               : { subagentRoutes: turnInput.runtimePolicy.subagentRoutes }),
+            ...(turnInput.runtimePolicy.subagentRoutingRules === undefined
+              ? {}
+              : { subagentRoutingRules: turnInput.runtimePolicy.subagentRoutingRules }),
             attachmentsDir,
             settings: adapterOptions.settings,
             // Delegated threads have no one typing, so they never ask for suggestions.

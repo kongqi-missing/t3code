@@ -10,6 +10,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-subagents";
 import type { SubagentWorkflowGroup } from "@t3tools/client-runtime/state/subagentRuntime";
 import {
+  AuthOrchestrationOperateScope,
   isOrchestrationV2WorkActive,
   type EnvironmentId,
   type OrchestrationV2Subagent,
@@ -38,7 +39,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { TreeBranch, TreeRow } from "../../components/ui/TreeRow";
 import type { TreeRowProps } from "../../components/ui/TreeRow.types";
 import { cn } from "../../lib/cn";
-import { orchestrationEnvironment } from "../../state/orchestration";
+import { useEnvironmentScope } from "../../state/session";
 import {
   environmentThreadDetails,
   environmentThreadShells,
@@ -523,9 +524,7 @@ function SubagentRetireButton(props: {
 }) {
   const gt = useGT();
   const messages = useMessages();
-  const canRetire = useAtomValue(
-    orchestrationEnvironment.stopWorkflow.permissionAtom(props.environmentId),
-  );
+  const canRetire = useEnvironmentScope(props.environmentId, AuthOrchestrationOperateScope);
   const setSubagentDisposition = useAtomCommand(threadEnvironment.setSubagentDisposition);
   const [retiring, setRetiring] = useState(false);
 

@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @effect-diagnostics nodeBuiltinImport:off globalConsole:off - A one-shot codemod; synchronous Node APIs keep it small.
 // Only the mechanical text layer: icons, legal/notices, catalogs and fork constants stay hand-maintained.
 // Upstream keeps adding new branded strings, so re-run after every sync. See BRANDING.md.
 
@@ -22,7 +21,10 @@ const REPLACEMENTS = [
   ['scheme: "t3code"', 'scheme: "kqcode"'],
   ["t3nitro-dev", "kqnitro-dev"],
   ["t3nitro://", "kqnitro://"],
-  ["/Library/Application Support/T3Code/policy.json", "/Library/Application Support/KQCode/policy.json"],
+  [
+    "/Library/Application Support/T3Code/policy.json",
+    "/Library/Application Support/KQCode/policy.json",
+  ],
   ["C:\\Program Files\\T3Code\\policy.json", "C:\\Program Files\\KQCode\\policy.json"],
   ["SOFTWARE\\Policies\\T3Tools\\T3Code", "SOFTWARE\\Policies\\KongQi\\KQCode"],
   ["T3-Code", "KQ-Code"],
@@ -31,7 +33,10 @@ const REPLACEMENTS = [
   ['schemes: ["t3code", "kqcode-dev"]', 'schemes: ["kqcode", "kqcode-dev"]'],
   ['const DESKTOP_PRODUCTION_SCHEME = "t3code";', 'const DESKTOP_PRODUCTION_SCHEME = "kqcode";'],
   ['["kqcode-dev"] : ["t3code"]', '["kqcode-dev"] : ["kqcode"]'],
-  ['maintainer: "T3 Tools <hello@t3.codes>"', 'maintainer: "KongQi <kongqi@users.noreply.github.com>"'],
+  [
+    'maintainer: "T3 Tools <hello@t3.codes>"',
+    'maintainer: "KongQi <kongqi@users.noreply.github.com>"',
+  ],
   ['aria-label="T3"', 'aria-label="KQ"'],
 ];
 
@@ -55,13 +60,57 @@ const SKIP_FILES = new Set([
   "pnpm-lock.yaml",
 ]);
 const SKIP_DIRS = new Set([
-  ".git", ".repos", "node_modules", ".t3", "dist", "build", ".vite-plus", ".pnpm-store", "release", "patches",
+  ".git",
+  ".repos",
+  "node_modules",
+  ".t3",
+  "dist",
+  "build",
+  ".vite-plus",
+  ".pnpm-store",
+  "release",
+  "patches",
 ]);
 const BINARY_EXT = new Set([
-  ".png", ".ico", ".webp", ".jpg", ".jpeg", ".gif", ".avif", ".bmp", ".pdf", ".woff", ".woff2",
-  ".ttf", ".otf", ".eot", ".mp4", ".mov", ".wasm", ".node", ".zip", ".p12", ".p8",
-  ".mobileprovision", ".dylib", ".so", ".dll", ".exe", ".pyc", ".db", ".sqlite", ".icns",
-  ".car", ".nib", ".a", ".o", ".class", ".jar", ".apk", ".ipa", ".dmg",
+  ".png",
+  ".ico",
+  ".webp",
+  ".jpg",
+  ".jpeg",
+  ".gif",
+  ".avif",
+  ".bmp",
+  ".pdf",
+  ".woff",
+  ".woff2",
+  ".ttf",
+  ".otf",
+  ".eot",
+  ".mp4",
+  ".mov",
+  ".wasm",
+  ".node",
+  ".zip",
+  ".p12",
+  ".p8",
+  ".mobileprovision",
+  ".dylib",
+  ".so",
+  ".dll",
+  ".exe",
+  ".pyc",
+  ".db",
+  ".sqlite",
+  ".icns",
+  ".car",
+  ".nib",
+  ".a",
+  ".o",
+  ".class",
+  ".jar",
+  ".apk",
+  ".ipa",
+  ".dmg",
 ]);
 
 function transform(text) {
@@ -94,7 +143,8 @@ function* walk(relative) {
 const drift = [];
 let scanned = 0;
 for (const relative of walk("")) {
-  if (SKIP_FILES.has(relative) || BINARY_EXT.has(NodePath.extname(relative).toLowerCase())) continue;
+  if (SKIP_FILES.has(relative) || BINARY_EXT.has(NodePath.extname(relative).toLowerCase()))
+    continue;
   let bytes;
   try {
     bytes = NodeFS.readFileSync(NodePath.join(ROOT, relative));

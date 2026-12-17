@@ -499,11 +499,21 @@ export function partitionProjectionSubagents(
   const rolledBackRunIds = new Set(
     projection.runs.filter((run) => run.status === "rolled_back").map((run) => run.id),
   );
-  const eligible: Subagent[] = [];
-  const kept = new Set<ThreadId>();
-  const rolledBackOnly = new Set<ThreadId>();
+  // Server lifecycle rules treat a child thread as permanently retired once any of its tasks is retired.
+  const retiredChildThreadIds = new Set<ThreadId>();
   for (const subagent of projection.subagents) {
     if (subagent.disposition === "retired") {
+      collectSubagentThreadIds(subagent, retiredChildThreadIds);
+    }
+  }
+  const eligible: Subagent[] = [];
+  const kept = new Set<ThreadId>();
+  const rolledBackOnly = new Set<ThreadId>(retiredChildThreadIds);
+  for (const subagent of projection.subagents) {
+    if (
+      subagent.disposition === "retired" ||
+      (subagent.childThreadId !== null && retiredChildThreadIds.has(subagent.childThreadId))
+    ) {
       collectSubagentThreadIds(subagent, rolledBackOnly);
       continue;
     }
@@ -514,7 +524,9 @@ export function partitionProjectionSubagents(
     eligible.push(subagent);
     collectSubagentThreadIds(subagent, kept);
   }
-  for (const threadId of kept) rolledBackOnly.delete(threadId);
+  for (const threadId of kept) {
+    if (!retiredChildThreadIds.has(threadId)) rolledBackOnly.delete(threadId);
+  }
   return { eligible, rolledBackOnlyChildThreadIds: rolledBackOnly };
 }
 

@@ -30,6 +30,7 @@ import {
   resolveLatestMergeBackRun,
 } from "@t3tools/client-runtime/state/thread-workflows";
 import {
+  AuthOrchestrationOperateScope,
   isProviderNativeSubagentThread,
   NodeId,
   type EnvironmentId,
@@ -78,6 +79,7 @@ import {
 } from "../../state/entities";
 import { useEnvironment, useEnvironmentProviders } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
+import { useEnvironmentScope } from "../../state/session";
 import {
   applyProviderInstanceSettings,
   deriveProviderInstanceEntries,
@@ -554,6 +556,7 @@ export function ThreadRelationshipsPanel(props: {
   const interruptTurn = useAtomCommand(threadEnvironment.interruptTurn);
   const setSubagentDisposition = useAtomCommand(threadEnvironment.setSubagentDisposition);
   const stopWorkflowCommand = useAtomCommand(orchestrationEnvironment.stopWorkflow);
+  const canOperate = useEnvironmentScope(props.environmentId, AuthOrchestrationOperateScope);
   const canOperateWorkflow = useAtomValue(
     orchestrationEnvironment.stopWorkflow.permissionAtom(props.environmentId),
   );
@@ -759,7 +762,16 @@ export function ThreadRelationshipsPanel(props: {
 
   // A linked environment's agent may have delegated this thread from there.
   const delegatedFrom = currentThread?.delegatedFrom;
-  const hasProjectionSubagents = partitionProjectionSubagents(projection).eligible.length > 0;
+  const eligibleProjectionSubagents = partitionProjectionSubagents(projection).eligible;
+  const hasProjectionSubagents = eligibleProjectionSubagents.length > 0;
+  // Unkept finished subagents stay hidden in Lineage; only active or kept threadless subagents
+  // need Lineage to appear on their own (finished ones remain reachable in the Subagents tab).
+  const hasVisibleThreadlessSubagents = eligibleProjectionSubagents.some(
+    (subagent) =>
+      subagent.childThreadId === null &&
+      subagent.remoteChild === undefined &&
+      (!isFinishedAgentStatus(subagent.status) || subagent.disposition === "kept"),
+  );
 
   const lineageVisible =
     props.showLineage &&
@@ -769,7 +781,7 @@ export function ThreadRelationshipsPanel(props: {
       runningCount > 0 ||
       remoteActive.length > 0 ||
       remoteKept.length > 0 ||
-      hasProjectionSubagents ||
+      hasVisibleThreadlessSubagents ||
       delegatedFrom !== undefined ||
       // Disconnect lives in this heading, so a thread with only side chats still shows it.
       (canDetach && sideChats.length > 0));
@@ -969,7 +981,7 @@ export function ThreadRelationshipsPanel(props: {
       agent?.origin === "provider_native" &&
       providerDriver === "claudeAgent";
     const canRetire =
-      canOperateWorkflow &&
+      canOperate &&
       Boolean(
         agent &&
         agent.origin === "app_owned" &&

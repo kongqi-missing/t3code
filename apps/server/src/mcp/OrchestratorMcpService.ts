@@ -3503,18 +3503,17 @@ const make = Effect.gen(function* () {
           yield* resolveRuntimeMode(parent.thread.runtimeMode, childShell.runtimeMode);
           yield* resolveInteractionMode(parent.thread.interactionMode, childShell.interactionMode);
         }
-        const reuseTargetInput: OrchestratorMcpTarget | undefined =
+        const existingChildTarget: OrchestratorMcpTarget = {
+          providerInstanceId: childShell.modelSelection.instanceId,
+          model: childShell.modelSelection.model,
+          ...(childShell.modelSelection.options === undefined
+            ? {}
+            : { options: [...childShell.modelSelection.options] }),
+        };
+        const reuseTargetInput: OrchestratorMcpTarget =
           matchedRoute !== undefined
-            ? mergeRouteTarget(matchedRoute, input.target)
-            : input.target !== undefined
-              ? input.target
-              : {
-                  providerInstanceId: childShell.modelSelection.instanceId,
-                  model: childShell.modelSelection.model,
-                  ...(childShell.modelSelection.options === undefined
-                    ? {}
-                    : { options: [...childShell.modelSelection.options] }),
-                };
+            ? (mergeRouteTarget(matchedRoute, input.target) ?? existingChildTarget)
+            : (input.target ?? existingChildTarget);
         const target = yield* resolveTargetRechecking({
           parent,
           target: reuseTargetInput,

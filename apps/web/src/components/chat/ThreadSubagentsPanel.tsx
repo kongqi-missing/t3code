@@ -42,6 +42,7 @@ import {
   ChevronDownIcon,
   GitBranchIcon,
   GitForkIcon,
+  PowerOffIcon,
   SquareIcon,
 } from "lucide-react";
 import { createContext, Fragment, use, useState, type ReactNode } from "react";
@@ -115,11 +116,16 @@ interface PanelCtxValue {
     ReadonlyArray<ThreadSubagentOverviewRow>
   >;
   readonly stoppingId: string | null;
+  readonly retiringId: string | null;
   readonly canOperate: boolean;
   readonly canOperateWorkflow: boolean;
   readonly openSideThread: (threadId: ThreadId, intent: SideThreadOpenIntent) => void;
   readonly openInMain: (threadId: ThreadId) => void;
   readonly stopTarget: (stopKey: string, target: PanelSubagentStopTarget) => void;
+  readonly retireSubagent: (
+    retireKey: string,
+    agent: Pick<OrchestrationV2Subagent, "id" | "threadId">,
+  ) => void;
 }
 
 const PanelCtx = createContext<PanelCtxValue | null>(null);
@@ -602,6 +608,14 @@ function SubagentRowItem(props: {
   );
 
   const phases = workflowGroup?.phases.filter((phase) => phase.members.length > 0) ?? [];
+  const retireKey = childThreadId ?? row.key;
+  const canRetire =
+    ctx.canOperate &&
+    stopTarget === null &&
+    !active &&
+    subagent !== null &&
+    subagent.origin === "app_owned" &&
+    subagent.disposition === "kept";
 
   return (
     <li className="list-none">
@@ -631,6 +645,16 @@ function SubagentRowItem(props: {
         titleBadge={
           <>
             {openDot(childThreadId)}
+            {subagent?.routeName ? (
+              <span className="max-w-24 shrink-0 truncate rounded bg-muted px-1 py-0.5 text-2xs font-medium text-muted-foreground">
+                {subagent.routeName}
+              </span>
+            ) : null}
+            {subagent?.disposition === "kept" ? (
+              <span className="shrink-0 rounded bg-muted/70 px-1 py-0.5 text-2xs font-medium text-muted-foreground">
+                {gt({ context: "subagent lifecycle badge" })`Kept`}
+              </span>
+            ) : null}
             {row.childCount > 0 ? (
               <span className="inline-flex shrink-0 items-center gap-0.5 text-2xs text-muted-foreground">
                 <GitForkIcon aria-hidden className="size-3" />
@@ -685,6 +709,8 @@ function SubagentRowItem(props: {
                 providers={ctx.providers}
                 driver={driver}
                 elapsed={hasElapsed ? <AgentElapsed agent={timing} /> : null}
+                routeName={subagent.routeName}
+                disposition={subagent.disposition}
                 status={status}
                 result={subagent.result}
                 progress={subagent.progress}
@@ -725,7 +751,7 @@ function SubagentRowItem(props: {
           ) : null
         }
         actions={
-          stopTarget !== null || childThreadId !== null ? (
+          stopTarget !== null || canRetire || childThreadId !== null ? (
             <>
               {stopTarget !== null ? (
                 <RowActionButton
@@ -748,6 +774,20 @@ function SubagentRowItem(props: {
                     <Spinner size="xs" />
                   ) : (
                     <SquareIcon aria-hidden className="size-3 fill-current text-destructive" />
+                  )}
+                </RowActionButton>
+              ) : null}
+              {canRetire && subagent !== null ? (
+                <RowActionButton
+                  label={gt`Retire subagent ${{ threadTitle: title }}`}
+                  tooltip={<T>Retire subagent</T>}
+                  disabled={ctx.retiringId !== null}
+                  onClick={() => ctx.retireSubagent(retireKey, subagent)}
+                >
+                  {ctx.retiringId === retireKey ? (
+                    <Spinner size="xs" />
+                  ) : (
+                    <PowerOffIcon aria-hidden className="size-3 text-destructive" />
                   )}
                 </RowActionButton>
               ) : null}
@@ -832,12 +872,14 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
     (state) => selectThreadRightPanelState(state.byThreadKey, threadRef).surfaces,
   );
   const interruptTurn = useAtomCommand(threadEnvironment.interruptTurn);
+  const setSubagentDisposition = useAtomCommand(threadEnvironment.setSubagentDisposition);
   const stopWorkflowCommand = useAtomCommand(orchestrationEnvironment.stopWorkflow);
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const canOperateWorkflow = useAtomValue(
     orchestrationEnvironment.stopWorkflow.permissionAtom(environmentId),
   );
   const [stoppingId, setStoppingId] = useState<string | null>(null);
+  const [retiringId, setRetiringId] = useState<string | null>(null);
 
   const currentThread = projection?.thread ?? currentShell?.source ?? null;
   const overview = deriveThreadSubagentsOverview({
@@ -871,6 +913,21 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
         title:
           target.kind === "workflow" ? gt`Could not stop workflow` : gt`Could not stop subagent`,
       });
+    }
+  };
+  const retireSubagent = async (
+    retireKey: string,
+    agent: Pick<OrchestrationV2Subagent, "id" | "threadId">,
+  ) => {
+    if (retiringId !== null) return;
+    setRetiringId(retireKey);
+    const result = await setSubagentDisposition({
+      environmentId,
+      input: { threadId: agent.threadId, taskId: agent.id, disposition: "retired" },
+    });
+    setRetiringId(null);
+    if (result._tag === "Failure") {
+      toastManager.add({ type: "error", title: gt`Could not retire subagent` });
     }
   };
 
@@ -928,6 +985,7 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
           openSurfaceIds: new Set(openSurfaces.map((surface) => surface.id)),
           workflowMemberDescendants: overview.workflowMemberDescendants,
           stoppingId,
+          retiringId,
           canOperate,
           canOperateWorkflow,
           openSideThread: (targetThreadId, intent) => {
@@ -945,6 +1003,7 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
           },
           openInMain,
           stopTarget: (stopKey, target) => void stopTarget(stopKey, target),
+          retireSubagent: (retireKey, agent) => void retireSubagent(retireKey, agent),
         }}
       >
         <div data-testid="thread-subagents-panel" className="flex h-full min-h-0 flex-col">

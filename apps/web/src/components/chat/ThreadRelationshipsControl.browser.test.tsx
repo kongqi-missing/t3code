@@ -330,7 +330,7 @@ it("shows kept subagents without piling up unkept or retired ones, and opens kep
     environmentId,
     input: {
       threadId: projection.thread.id,
-      taskId: NodeId.make("subagent-kept"),
+      taskId: NodeId.make("agent-kept"),
       disposition: "retired",
     },
   });

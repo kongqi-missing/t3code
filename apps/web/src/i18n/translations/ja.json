@@ -16516,6 +16516,7 @@
   "bfec903268f98568": "失敗",
   "f89100d54ae622a7": "キャンセル済み",
   "80c1884a08d542b2": "中断",
+  "e85fab4700621edf": "Kept for reuse",
   "a004925201ea5f96": [
     "ターミナルの抜粋、",
     [
@@ -17413,9 +17414,10 @@
     ],
     " で親エージェントを開く"
   ],
-  "2f1833ad03b2c8e2": "以前のエージェント",
+  "11b01af05dc52aca": "Kept agents",
   "a5e8accd9ab1ecdd": "元に統合できませんでした",
   "23d9cb78e50a71b5": "エージェントのセッションを切断できませんでした",
+  "c8af23b3d625037b": "Could not retire subagent",
   "7816664d19416de2": [
     [
       "parentTitle"
@@ -17438,6 +17440,12 @@
       "threadTitle"
     ],
     " を停止"
+  ],
+  "ca28782352462fb7": [
+    "Retire subagent ",
+    [
+      "threadTitle"
+    ]
   ],
   "010274c4de338057": [
     "系譜 · ",
@@ -17463,6 +17471,7 @@
     },
     " が失敗しました"
   ],
+  "2c5cf354c44488ef": "Retire subagent",
   "075398ac562d74b0": "エージェントのセッションを切断",
   "dc702d4d869058ac": [
     [
@@ -27572,10 +27581,88 @@
   "d2ad2df4c015f417": "グループ化ルールは、各チェックアウトがサイドバーのどのプロジェクトグループに入るかを決めます。変更すると、チェックアウトが別のプロジェクトに移動することがあります。",
   "0bdf6ae2117b6c23": "設定が見つかりませんか？上でこのプロジェクトを選択したまま、他の設定ページに移動できます。",
   "3310e10f1efdc9bd": "アイコンを選択",
-  "8e312c92e9aaa529": "名前、アイコン、チェックアウト、アクションを管理するプロジェクトを選択してください。",
+  "23a7eb567a9030be": "Choose a project to manage its name, icon, checkouts, subagent routes and actions.",
   "1fc8349c3ff7e61a": "あなたのプロジェクト",
   "067beea7d8f6e2c9": "すべての環境を表示",
   "eb576a5feda7b535": "開く",
+  "52cefb86c8057123": "Let primary agent decide",
+  "d7eec7491dc7205c": "e.g. code-review, frontend, deep-research",
+  "0e29c9431682e538": "When should the primary agent select this route?",
+  "6db5ac99bbb629eb": "Agent provider",
+  "f479a498476d417d": [
+    "At most ",
+    [
+      "max"
+    ],
+    " routes can be configured."
+  ],
+  "bf5d46ca7cfcb68d": "Enter a route name.",
+  "eb3740bfcd43662d": [
+    "Route name must be at most ",
+    [
+      "max"
+    ],
+    " characters."
+  ],
+  "d294c76f8178dbf7": "Route name cannot contain <, >, `, or control characters.",
+  "ef15f81148638aed": "A route with this name already exists.",
+  "7542d58c108baa88": "Enter a route description so the primary agent knows when to select it.",
+  "0eb7ba3329fc0789": [
+    "Route description must be at most ",
+    [
+      "max"
+    ],
+    " characters."
+  ],
+  "3659f9c30ecf0bf1": "Add subagent route",
+  "8f68d26ceafcaba1": "Edit subagent route",
+  "add07a1ee9f62b41": "Describe when the primary agent should pick this route. Provider and model can be pinned or left for the primary agent to decide.",
+  "9621301d212ac696": "Route name",
+  "cbc4fe6277c0a4dd": "Route description",
+  "411880df542616b6": "Agent provider",
+  "f7781df15c16a51c": "Let primary agent decide",
+  "8257030da7a4ad4e": "モデル",
+  "bdd951c942a68a4f": "Select a provider first to pin a specific model.",
+  "3175c13db5fd0065": "Model options",
+  "aba29e77e52bca46": "Delete",
+  "e3966cd3a234c90b": "Add route",
+  "3c8f60f3d1137e7a": "Primary agent decides",
+  "05b38f0ef8d002ee": [
+    [
+      "provider"
+    ],
+    " · Primary decides model"
+  ],
+  "de6dd5daeba4bedb": "Subagent routing",
+  "b3cfe92263ce15c8": "General delegation rules",
+  "13daf11f1188e141": "Injected into the primary agent's context on every turn for this project.",
+  "8da831f868dc6996": "Default delegation rules injected into the primary agent's context on every turn across projects. Individual projects can override them.",
+  "4d5d69235483917c": "Reset general delegation rules to default",
+  "a75b3a8bbbd701f2": "Mixed. Enter rules to apply to all selected targets.",
+  "167cbeb8bec6a1ec": "e.g. Always delegate code review to the reviewer subagent before building or committing.",
+  "3ab5d06c7acd54f2": "Subagent routes",
+  "480db2c46f139aa4": "Rules for this project that help the primary agent pick which provider and model to delegate subtasks to.",
+  "825f2549930d2b2a": "Default subagent routing rules across projects. Individual projects can override them.",
+  "6a68ba052805ad17": [
+    "Toggle route ",
+    [
+      "name"
+    ]
+  ],
+  "4083bbd4aa66bee2": [
+    "Edit route ",
+    [
+      "name"
+    ]
+  ],
+  "a8c4b04c6494db98": [
+    "Delete route ",
+    [
+      "name"
+    ]
+  ],
+  "393bc83dbd2fa38f": "No subagent routes configured. Add a route so the primary agent can dispatch subtasks by description.",
+  "dd989c6b7907875e": "disabled",
   "c2a156c79373dce9": "作成コマンド",
   "bdcdd717b7d6bdb4": "削除コマンド",
   "fde32582280275c3": "ワークツリーレイアウト",
@@ -29669,6 +29756,7 @@
   "57f49234792f5ab8": "再起動後にスレッドを続行",
   "786cf46a0c226dc5": "バックグラウンドアクティビティ",
   "ed2b58aa84b4ca1c": "エージェントの作業中はスリープしない",
+  "bcc341dd97a21e89": "実行中はスリープしない",
   "cdc4bd4153a3c440": "新しいスレッドのモード",
   "7977c8bfe083b169": "新しいワークツリーをリモートから開始",
   "31024bdb03ce8c2e": "プロジェクト追加のベースディレクトリ",
@@ -29836,7 +29924,10 @@
   "e65136ce506339f5": "選択した接続済みの環境はすべて、再起動後の続行に対応している必要があります。",
   "2bcccc63d8bf9734": "「再起動後にスレッドを続行」をデフォルトにリセット",
   "648e1a87627b7bf8": "エージェントの作業中はコンピューターがスリープしないようにし、作業が終わったらスリープできるようにします。ノートパソコンの蓋を閉じた場合はスリープします。",
+  "789ee0ae84df97d0": "KQ Code の実行中はすでにスリープしない設定になっています。",
   "6c79046ad1a11f7d": "「エージェントの作業中はスリープしない」をデフォルトにリセット",
+  "0d9f772b8c82cb3e": "KQ Code の実行中はコンピューターがスリープしないようにします。ノートパソコンの蓋を閉じた場合はスリープします。",
+  "a3b451ffa6455eac": "「実行中はスリープしない」をデフォルトにリセット",
   "a468efeb1dea3419": "この環境のプロセス、リソース使用量、ログを確認します。",
   "87cd79254ab0a7e9": "環境ごとにプロセス、リソース使用量、ログを確認します。",
   "191fbce0f977ee6b": "アプリ",
@@ -30224,6 +30315,7 @@
   "dc537c6650e2c7b3": "インストール済み CLI バージョン 新しい 利用可能 Codex Claude Cursor Grok fx Kiro OpenCode update",
   "e53f6cbec5550e10": "再開 実行中 アクティブ 中断 作業 再起動 マシン クラッシュ デスクトップ 更新 自動 resume",
   "613eaeb9848690c9": "caffeinate スリープ 防止 スリープしない 電源 ノートパソコン 蓋 inhibit sleep",
+  "f44e3c4a9c24b91b": "caffeinate スリープ 防止 スリープしない 電源 ノートパソコン 蓋 inhibit 常時 実行中 sleep",
   "97da9f198299a802": "バランス パフォーマンス バッテリー節約 詳細 Git フェッチ プロバイダー ヘルス 更新 ホスト 電源 モニター アイドル ポリシー battery",
   "2daed4667c7dad3b": "デフォルト ワークスペース モード 下書き ローカル ワークツリー workspace",
   "bc2c491bd598d957": "サブモジュール",
@@ -30311,6 +30403,7 @@
   "e8e2f9a0ecbe0493": "プルリクエスト PR ガイド付き レビュー ガイド 概要 メンテナー review guide",
   "4d26c41ab19b17bb": "レビューガイドの指示",
   "2188f8c4a49df39f": "プルリクエスト PR ガイド付き レビュー ガイド 好み テイスト プロンプト カスタム review guide",
+  "df37239f89361ec7": "subagent route routing delegate model provider dispatch rules prompt instructions",
   "461a015c5a76d153": "コマンド スクリプト セットアップ 実行 開発サーバー チェックアウト ワークツリー t3.json インポート scripts",
   "fa837fdbe5649031": "追跡フォルダー マルチリポジトリ ワークスペース code-workspace 再スキャン フォルダーを追加 tracked folders multi repo",
   "56530cce23d87a06": "環境のアイコン",
@@ -34018,7 +34111,6 @@
   "6753deea17e91bf5": "ChatGPT の共有使用量",
   "b3481abb98960bd9": "合計",
   "8a86175b5560c0b4": "内訳",
-  "8257030da7a4ad4e": "モデル",
   "f144193ca84271f5": "コスト",
   "fc41173bcd7495a4": "割合",
   "b4ae29a86f8a6ade": "トークン",

@@ -4347,6 +4347,16 @@
       "environment"
     ]
   ],
+  "de6dd5daeba4bedb": "Subagent routing",
+  "b3cfe92263ce15c8": "General delegation rules",
+  "62eb36649c4a926f": "disabled",
+  "3c8f60f3d1137e7a": "Primary agent decides",
+  "05b38f0ef8d002ee": [
+    [
+      "provider"
+    ],
+    " · Primary decides model"
+  ],
   "538d8a4caf440163": "연결된 환경을 선택하세요.",
   "70637b2572ccdabd": "제한된 권한",
   "edfb4e1dda239c75": [
@@ -4945,6 +4955,8 @@
   "cc219dda86f357ab": "업데이트나 다시 시작 후 중단된 스레드를 재개합니다.",
   "ed2b58aa84b4ca1c": "에이전트 작업 중 절전 방지",
   "6422aaf10e826a7a": "에이전트가 작업하는 동안 컴퓨터가 절전 모드로 전환되지 않게 합니다. 노트북 덮개를 닫으면 여전히 절전 모드로 전환됩니다.",
+  "bcc341dd97a21e89": "실행 중 절전 방지",
+  "09fefd0852521746": "KQ Code가 실행되는 동안 컴퓨터가 절전 모드로 전환되지 않게 합니다. 노트북 덮개를 닫으면 여전히 절전 모드로 전환됩니다.",
   "b35682794f0edef1": "연결",
   "e629567149ce1724": "T3 계정",
   "d29aa6295b2ed960": "로그인",
@@ -6215,6 +6227,17 @@
   "9740d4ee4eb5763d": "취소됨",
   "efb476970bebe324": "중단됨",
   "9e54267112d61252": "기타",
+  "3edb6800b4c2eacb": "Retire subagent?",
+  "455d2ff757bca23c": [
+    "Retire ",
+    [
+      "label"
+    ],
+    " and archive its thread?"
+  ],
+  "534ed687bf790fea": "Retire",
+  "c8af23b3d625037b": "Could not retire subagent",
+  "67b1e1c7a9e38687": "Kept",
   "7a101aceb8045610": [
     [
       "count",
@@ -20147,6 +20170,7 @@
     ],
     " 참조"
   ],
+  "6abef774960f35a2": "Kept",
   "346e42415ac6d374": "이전 출력은 표시되지 않음",
   "fcbb0fb807f28ffe": "제공자 계정 표시",
   "ee1504893044fff8": "스레드 최대화",
@@ -20370,6 +20394,18 @@
   "44ac2acedecb3119": "전체 스크립트 표시",
   "24eea689f67a94a3": "워크플로 시작됨",
   "721cb639ea5ceb9c": "제공자가 관리하는 에이전트입니다. 작업 내용은 대화 기록에 표시됩니다.",
+  "2bb6275480b6b45c": [
+    "Retiring subagent ",
+    [
+      "label"
+    ]
+  ],
+  "3ae4928a977baee8": [
+    "Retire subagent ",
+    [
+      "label"
+    ]
+  ],
   "2a61b633ec5035a5": "아직 에이전트 없음",
   "9f8dd2a1ed8088ef": [
     [

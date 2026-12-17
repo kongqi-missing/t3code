@@ -1213,9 +1213,9 @@ export function ThreadRelationshipsPanel(props: {
 
   const hasSubagents =
     active.length > 0 ||
-    previous.length > 0 ||
+    kept.length > 0 ||
     remoteActive.length > 0 ||
-    remotePrevious.length > 0 ||
+    remoteKept.length > 0 ||
     hasProjectionSubagents;
 
   return (

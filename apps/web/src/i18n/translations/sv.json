@@ -19006,6 +19006,7 @@
   "bfec903268f98568": "misslyckad",
   "f89100d54ae622a7": "avbruten",
   "80c1884a08d542b2": "avbruten",
+  "e85fab4700621edf": "Kept for reuse",
   "a004925201ea5f96": [
     "Terminalutdrag, ",
     [
@@ -19932,9 +19933,10 @@
       "label"
     ]
   ],
-  "2f1833ad03b2c8e2": "Tidigare agenter",
+  "11b01af05dc52aca": "Kept agents",
   "a5e8accd9ab1ecdd": "Kunde inte merga tillbaka",
   "23d9cb78e50a71b5": "Kunde inte koppla från agentsessionen",
+  "c8af23b3d625037b": "Could not retire subagent",
   "7816664d19416de2": [
     "Merga tillbaka till ",
     [
@@ -19952,6 +19954,12 @@
   "74a75caba8d196d3": "Merga tillbaka den här konversationen till källan",
   "70072b424c800470": [
     "Stoppa subagenten ",
+    [
+      "threadTitle"
+    ]
+  ],
+  "ca28782352462fb7": [
+    "Retire subagent ",
     [
       "threadTitle"
     ]
@@ -19980,6 +19988,7 @@
     },
     " misslyckades"
   ],
+  "2c5cf354c44488ef": "Retire subagent",
   "075398ac562d74b0": "Koppla från agentsession",
   "dc702d4d869058ac": [
     "Det gick inte att lägga till ",
@@ -30825,10 +30834,88 @@
   "d2ad2df4c015f417": "Grupperingsregeln avgör hur varje utcheckning ansluter till projektgrupper i sidofältet. Om du ändrar den kan en utcheckning flyttas till ett annat projekt.",
   "0bdf6ae2117b6c23": "Hittar du inte en inställning? Behåll projektet valt ovan och gå till valfri annan inställningssida.",
   "3310e10f1efdc9bd": "Välj ikon",
-  "8e312c92e9aaa529": "Välj ett projekt för att hantera dess namn, ikon, utcheckningar och åtgärder.",
+  "23a7eb567a9030be": "Choose a project to manage its name, icon, checkouts, subagent routes and actions.",
   "1fc8349c3ff7e61a": "Dina projekt",
   "067beea7d8f6e2c9": "Visa alla miljöer",
   "eb576a5feda7b535": "Öppna",
+  "52cefb86c8057123": "Let primary agent decide",
+  "d7eec7491dc7205c": "e.g. code-review, frontend, deep-research",
+  "0e29c9431682e538": "When should the primary agent select this route?",
+  "6db5ac99bbb629eb": "Agent provider",
+  "f479a498476d417d": [
+    "At most ",
+    [
+      "max"
+    ],
+    " routes can be configured."
+  ],
+  "bf5d46ca7cfcb68d": "Enter a route name.",
+  "eb3740bfcd43662d": [
+    "Route name must be at most ",
+    [
+      "max"
+    ],
+    " characters."
+  ],
+  "d294c76f8178dbf7": "Route name cannot contain <, >, `, or control characters.",
+  "ef15f81148638aed": "A route with this name already exists.",
+  "7542d58c108baa88": "Enter a route description so the primary agent knows when to select it.",
+  "0eb7ba3329fc0789": [
+    "Route description must be at most ",
+    [
+      "max"
+    ],
+    " characters."
+  ],
+  "3659f9c30ecf0bf1": "Add subagent route",
+  "8f68d26ceafcaba1": "Edit subagent route",
+  "add07a1ee9f62b41": "Describe when the primary agent should pick this route. Provider and model can be pinned or left for the primary agent to decide.",
+  "9621301d212ac696": "Route name",
+  "cbc4fe6277c0a4dd": "Route description",
+  "411880df542616b6": "Agent provider",
+  "f7781df15c16a51c": "Let primary agent decide",
+  "8257030da7a4ad4e": "Modell",
+  "bdd951c942a68a4f": "Select a provider first to pin a specific model.",
+  "3175c13db5fd0065": "Model options",
+  "aba29e77e52bca46": "Delete",
+  "e3966cd3a234c90b": "Add route",
+  "3c8f60f3d1137e7a": "Primary agent decides",
+  "05b38f0ef8d002ee": [
+    [
+      "provider"
+    ],
+    " · Primary decides model"
+  ],
+  "de6dd5daeba4bedb": "Subagent routing",
+  "b3cfe92263ce15c8": "General delegation rules",
+  "13daf11f1188e141": "Injected into the primary agent's context on every turn for this project.",
+  "8da831f868dc6996": "Default delegation rules injected into the primary agent's context on every turn across projects. Individual projects can override them.",
+  "4d5d69235483917c": "Reset general delegation rules to default",
+  "a75b3a8bbbd701f2": "Mixed. Enter rules to apply to all selected targets.",
+  "167cbeb8bec6a1ec": "e.g. Always delegate code review to the reviewer subagent before building or committing.",
+  "3ab5d06c7acd54f2": "Subagent routes",
+  "480db2c46f139aa4": "Rules for this project that help the primary agent pick which provider and model to delegate subtasks to.",
+  "825f2549930d2b2a": "Default subagent routing rules across projects. Individual projects can override them.",
+  "6a68ba052805ad17": [
+    "Toggle route ",
+    [
+      "name"
+    ]
+  ],
+  "4083bbd4aa66bee2": [
+    "Edit route ",
+    [
+      "name"
+    ]
+  ],
+  "a8c4b04c6494db98": [
+    "Delete route ",
+    [
+      "name"
+    ]
+  ],
+  "393bc83dbd2fa38f": "No subagent routes configured. Add a route so the primary agent can dispatch subtasks by description.",
+  "dd989c6b7907875e": "disabled",
   "c2a156c79373dce9": "Kommando för att skapa",
   "bdcdd717b7d6bdb4": "Kommando för att ta bort",
   "fde32582280275c3": "Worktree-layout",
@@ -33032,6 +33119,7 @@
   "57f49234792f5ab8": "Fortsätt trådar efter omstarter",
   "786cf46a0c226dc5": "Bakgrundsaktivitet",
   "ed2b58aa84b4ca1c": "Håll vaken medan agenter arbetar",
+  "bcc341dd97a21e89": "Håll vaken medan appen körs",
   "cdc4bd4153a3c440": "Läge för nya trådar",
   "7977c8bfe083b169": "Nya worktrees startar från fjärrgrenen",
   "31024bdb03ce8c2e": "Baskatalog för att lägga till projekt",
@@ -33198,7 +33286,10 @@
   "e65136ce506339f5": "Alla valda anslutna miljöer måste stödja fortsättning efter omstart.",
   "2bcccc63d8bf9734": "Återställ fortsätt trådar efter omstarter till standard",
   "648e1a87627b7bf8": "Hindra datorn från att gå i viloläge medan agenter arbetar, och låt den vila när de är klara. Att stänga locket på en bärbar dator försätter den ändå i viloläge.",
+  "789ee0ae84df97d0": "Hålls redan vaken medan KQ Code körs.",
   "6c79046ad1a11f7d": "Återställ håll vaken medan agenter arbetar till standard",
+  "0d9f772b8c82cb3e": "Hindra datorn från att gå i viloläge medan KQ Code körs. Att stänga locket på en bärbar dator försätter den ändå i viloläge.",
+  "a3b451ffa6455eac": "Återställ håll vaken medan appen körs till standard",
   "a468efeb1dea3419": "Granska processer, resursanvändning och loggar i den här miljön.",
   "87cd79254ab0a7e9": "Granska processer, resursanvändning och loggar i en miljö i taget.",
   "191fbce0f977ee6b": "App",
@@ -33586,6 +33677,7 @@
   "dc537c6650e2c7b3": "installerade cli versioner nyare tillgänglig codex claude cursor grok fx kiro opencode",
   "e53f6cbec5550e10": "återuppta pågående aktiv avbrutet arbete omstart starta om dator krasch skrivbord uppdatering automatiskt",
   "613eaeb9848690c9": "caffeinate viloläge förhindra håll vaken ström laptop lock förhindra",
+  "f44e3c4a9c24b91b": "caffeinate viloläge förhindra håll vaken ström laptop lock förhindra alltid körs",
   "97da9f198299a802": "balanserad prestanda batterisparläge avancerat git fetch leverantör hälsa uppdatera värd ström övervakning inaktiv policy",
   "2daed4667c7dad3b": "standard arbetsyta läge utkast lokal worktree",
   "bc2c491bd598d957": "Submoduler",
@@ -33673,6 +33765,7 @@
   "e8e2f9a0ecbe0493": "pull request pr guidad granskning guide sammanfattning underhållare",
   "4d26c41ab19b17bb": "Instruktioner för granskningsguider",
   "2188f8c4a49df39f": "pull request pr guidad granskning guide inställningar smak prompt anpassad",
+  "df37239f89361ec7": "subagent route routing delegate model provider dispatch rules prompt instructions",
   "461a015c5a76d153": "kommandon skript konfiguration kör dev-server utcheckning worktree t3.json importera",
   "fa837fdbe5649031": "spårade mappar multi repo arbetsyta code-workspace skanna om lägg till mapp",
   "56530cce23d87a06": "Miljöns ikon",
@@ -37671,7 +37764,6 @@
   "6753deea17e91bf5": "Delad användning i ChatGPT",
   "b3481abb98960bd9": "Totalt",
   "8a86175b5560c0b4": "Fördelning",
-  "8257030da7a4ad4e": "Modell",
   "f144193ca84271f5": "Kostnad",
   "fc41173bcd7495a4": "Andel",
   "b4ae29a86f8a6ade": "Token",

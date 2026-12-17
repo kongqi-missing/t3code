@@ -4732,6 +4732,16 @@
       "environment"
     ]
   ],
+  "de6dd5daeba4bedb": "Subagent routing",
+  "b3cfe92263ce15c8": "General delegation rules",
+  "62eb36649c4a926f": "disabled",
+  "3c8f60f3d1137e7a": "Primary agent decides",
+  "05b38f0ef8d002ee": [
+    [
+      "provider"
+    ],
+    " · Primary decides model"
+  ],
   "538d8a4caf440163": "Selecione um ambiente conectado.",
   "70637b2572ccdabd": "Permissões limitadas",
   "edfb4e1dda239c75": [
@@ -5385,6 +5395,8 @@
   "cc219dda86f357ab": "Retoma as threads interrompidas após uma atualização ou reinicialização.",
   "ed2b58aa84b4ca1c": "Manter ativo enquanto os agentes trabalham",
   "6422aaf10e826a7a": "Impede que o computador entre em repouso enquanto os agentes trabalham. Fechar a tampa do notebook ainda o coloca em repouso.",
+  "bcc341dd97a21e89": "Manter ativo enquanto estiver em execução",
+  "09fefd0852521746": "Impede que o computador entre em repouso enquanto o KQ Code estiver em execução. Fechar a tampa do notebook ainda o coloca em repouso.",
   "b35682794f0edef1": "Conexões",
   "e629567149ce1724": "Conta T3",
   "d29aa6295b2ed960": "entrar",
@@ -6695,6 +6707,17 @@
   "9740d4ee4eb5763d": "Cancelado",
   "efb476970bebe324": "Interrompido",
   "9e54267112d61252": "Outros",
+  "3edb6800b4c2eacb": "Retire subagent?",
+  "455d2ff757bca23c": [
+    "Retire ",
+    [
+      "label"
+    ],
+    " and archive its thread?"
+  ],
+  "534ed687bf790fea": "Retire",
+  "c8af23b3d625037b": "Could not retire subagent",
+  "67b1e1c7a9e38687": "Kept",
   "7a101aceb8045610": [
     [
       "count",
@@ -22859,6 +22882,7 @@
       "source"
     ]
   ],
+  "6abef774960f35a2": "Kept",
   "346e42415ac6d374": "Saída anterior não mostrada",
   "fcbb0fb807f28ffe": "Mostrar conta do provedor",
   "ee1504893044fff8": "Maximizar thread",
@@ -23115,6 +23139,18 @@
   "44ac2acedecb3119": "Mostrar script completo",
   "24eea689f67a94a3": "Workflow iniciado",
   "721cb639ea5ceb9c": "Agente gerenciado pelo provedor. O trabalho dele aparece na transcrição.",
+  "2bb6275480b6b45c": [
+    "Retiring subagent ",
+    [
+      "label"
+    ]
+  ],
+  "3ae4928a977baee8": [
+    "Retire subagent ",
+    [
+      "label"
+    ]
+  ],
   "2a61b633ec5035a5": "Nenhum agente ainda",
   "9f8dd2a1ed8088ef": [
     "Reordenar ",

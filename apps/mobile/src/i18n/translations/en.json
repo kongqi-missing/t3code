@@ -4726,6 +4726,16 @@
       "environment"
     ]
   ],
+  "de6dd5daeba4bedb": "Subagent routing",
+  "b3cfe92263ce15c8": "General delegation rules",
+  "62eb36649c4a926f": "disabled",
+  "3c8f60f3d1137e7a": "Primary agent decides",
+  "05b38f0ef8d002ee": [
+    [
+      "provider"
+    ],
+    " · Primary decides model"
+  ],
   "538d8a4caf440163": "Select a connected environment.",
   "70637b2572ccdabd": "Limited permissions",
   "edfb4e1dda239c75": [
@@ -5380,6 +5390,8 @@
   "cc219dda86f357ab": "Resume interrupted threads after an update or restart.",
   "ed2b58aa84b4ca1c": "Keep awake while agents work",
   "6422aaf10e826a7a": "Stop the computer from sleeping while agents work. Closing a laptop lid still sleeps it.",
+  "bcc341dd97a21e89": "Keep awake while running",
+  "09fefd0852521746": "Stop the computer from sleeping while KQ Code is running. Closing a laptop lid still sleeps it.",
   "b35682794f0edef1": "Connections",
   "e629567149ce1724": "T3 Account",
   "d29aa6295b2ed960": "sign in",
@@ -6691,6 +6703,17 @@
   "9740d4ee4eb5763d": "Cancelled",
   "efb476970bebe324": "Interrupted",
   "9e54267112d61252": "Other",
+  "3edb6800b4c2eacb": "Retire subagent?",
+  "455d2ff757bca23c": [
+    "Retire ",
+    [
+      "label"
+    ],
+    " and archive its thread?"
+  ],
+  "534ed687bf790fea": "Retire",
+  "c8af23b3d625037b": "Could not retire subagent",
+  "67b1e1c7a9e38687": "Kept",
   "7a101aceb8045610": [
     [
       "count",
@@ -22854,6 +22877,7 @@
       "source"
     ]
   ],
+  "6abef774960f35a2": "Kept",
   "346e42415ac6d374": "Earlier output not shown",
   "fcbb0fb807f28ffe": "Show provider account",
   "ee1504893044fff8": "Maximize thread",
@@ -23110,6 +23134,18 @@
   "44ac2acedecb3119": "Show full script",
   "24eea689f67a94a3": "Workflow started",
   "721cb639ea5ceb9c": "Provider-managed agent. Its work appears in the transcript.",
+  "2bb6275480b6b45c": [
+    "Retiring subagent ",
+    [
+      "label"
+    ]
+  ],
+  "3ae4928a977baee8": [
+    "Retire subagent ",
+    [
+      "label"
+    ]
+  ],
   "2a61b633ec5035a5": "No agents yet",
   "9f8dd2a1ed8088ef": [
     "Reorder ",

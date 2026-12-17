@@ -19012,6 +19012,7 @@
   "bfec903268f98568": "com falha",
   "f89100d54ae622a7": "cancelado",
   "80c1884a08d542b2": "interrompido",
+  "e85fab4700621edf": "Kept for reuse",
   "a004925201ea5f96": [
     "Trecho do terminal, ",
     [
@@ -19937,9 +19938,10 @@
       "label"
     ]
   ],
-  "2f1833ad03b2c8e2": "Agentes anteriores",
+  "11b01af05dc52aca": "Kept agents",
   "a5e8accd9ab1ecdd": "Não foi possível mesclar de volta",
   "23d9cb78e50a71b5": "Não foi possível desconectar a sessão do agente",
+  "c8af23b3d625037b": "Could not retire subagent",
   "7816664d19416de2": [
     "Mesclar de volta em ",
     [
@@ -19957,6 +19959,12 @@
   "74a75caba8d196d3": "Mesclar esta conversa de volta na origem",
   "70072b424c800470": [
     "Parar o subagente ",
+    [
+      "threadTitle"
+    ]
+  ],
+  "ca28782352462fb7": [
+    "Retire subagent ",
     [
       "threadTitle"
     ]
@@ -19985,6 +19993,7 @@
     },
     " falhou"
   ],
+  "2c5cf354c44488ef": "Retire subagent",
   "075398ac562d74b0": "Desconectar a sessão do agente",
   "dc702d4d869058ac": [
     "Não foi possível adicionar ",
@@ -30819,10 +30828,88 @@
   "d2ad2df4c015f417": "A regra de agrupamento define como cada checkout entra nos grupos de projetos da barra lateral. Alterá-la pode mover um checkout para outro projeto.",
   "0bdf6ae2117b6c23": "Não encontrou uma configuração? Mantenha este projeto selecionado acima e vá para qualquer outra página de configurações.",
   "3310e10f1efdc9bd": "Escolher ícone",
-  "8e312c92e9aaa529": "Escolha um projeto para gerenciar o nome, o ícone, os checkouts e as ações dele.",
+  "23a7eb567a9030be": "Choose a project to manage its name, icon, checkouts, subagent routes and actions.",
   "1fc8349c3ff7e61a": "Seus projetos",
   "067beea7d8f6e2c9": "Mostrar todos os ambientes",
   "eb576a5feda7b535": "Abrir",
+  "52cefb86c8057123": "Let primary agent decide",
+  "d7eec7491dc7205c": "e.g. code-review, frontend, deep-research",
+  "0e29c9431682e538": "When should the primary agent select this route?",
+  "6db5ac99bbb629eb": "Agent provider",
+  "f479a498476d417d": [
+    "At most ",
+    [
+      "max"
+    ],
+    " routes can be configured."
+  ],
+  "bf5d46ca7cfcb68d": "Enter a route name.",
+  "eb3740bfcd43662d": [
+    "Route name must be at most ",
+    [
+      "max"
+    ],
+    " characters."
+  ],
+  "d294c76f8178dbf7": "Route name cannot contain <, >, `, or control characters.",
+  "ef15f81148638aed": "A route with this name already exists.",
+  "7542d58c108baa88": "Enter a route description so the primary agent knows when to select it.",
+  "0eb7ba3329fc0789": [
+    "Route description must be at most ",
+    [
+      "max"
+    ],
+    " characters."
+  ],
+  "3659f9c30ecf0bf1": "Add subagent route",
+  "8f68d26ceafcaba1": "Edit subagent route",
+  "add07a1ee9f62b41": "Describe when the primary agent should pick this route. Provider and model can be pinned or left for the primary agent to decide.",
+  "9621301d212ac696": "Route name",
+  "cbc4fe6277c0a4dd": "Route description",
+  "411880df542616b6": "Agent provider",
+  "f7781df15c16a51c": "Let primary agent decide",
+  "8257030da7a4ad4e": "Modelo",
+  "bdd951c942a68a4f": "Select a provider first to pin a specific model.",
+  "3175c13db5fd0065": "Model options",
+  "aba29e77e52bca46": "Delete",
+  "e3966cd3a234c90b": "Add route",
+  "3c8f60f3d1137e7a": "Primary agent decides",
+  "05b38f0ef8d002ee": [
+    [
+      "provider"
+    ],
+    " · Primary decides model"
+  ],
+  "de6dd5daeba4bedb": "Subagent routing",
+  "b3cfe92263ce15c8": "General delegation rules",
+  "13daf11f1188e141": "Injected into the primary agent's context on every turn for this project.",
+  "8da831f868dc6996": "Default delegation rules injected into the primary agent's context on every turn across projects. Individual projects can override them.",
+  "4d5d69235483917c": "Reset general delegation rules to default",
+  "a75b3a8bbbd701f2": "Mixed. Enter rules to apply to all selected targets.",
+  "167cbeb8bec6a1ec": "e.g. Always delegate code review to the reviewer subagent before building or committing.",
+  "3ab5d06c7acd54f2": "Subagent routes",
+  "480db2c46f139aa4": "Rules for this project that help the primary agent pick which provider and model to delegate subtasks to.",
+  "825f2549930d2b2a": "Default subagent routing rules across projects. Individual projects can override them.",
+  "6a68ba052805ad17": [
+    "Toggle route ",
+    [
+      "name"
+    ]
+  ],
+  "4083bbd4aa66bee2": [
+    "Edit route ",
+    [
+      "name"
+    ]
+  ],
+  "a8c4b04c6494db98": [
+    "Delete route ",
+    [
+      "name"
+    ]
+  ],
+  "393bc83dbd2fa38f": "No subagent routes configured. Add a route so the primary agent can dispatch subtasks by description.",
+  "dd989c6b7907875e": "disabled",
   "c2a156c79373dce9": "Comando de criação",
   "bdcdd717b7d6bdb4": "Comando de remoção",
   "fde32582280275c3": "Layout de worktree",
@@ -33039,6 +33126,7 @@
   "57f49234792f5ab8": "Continuar threads após reinícios",
   "786cf46a0c226dc5": "Atividade em segundo plano",
   "ed2b58aa84b4ca1c": "Manter ativo enquanto os agentes trabalham",
+  "bcc341dd97a21e89": "Manter ativo enquanto estiver em execução",
   "cdc4bd4153a3c440": "Modo de nova thread",
   "7977c8bfe083b169": "Novos worktrees começam do remoto",
   "31024bdb03ce8c2e": "Diretório base para adicionar projetos",
@@ -33204,7 +33292,10 @@
   "e65136ce506339f5": "Todos os ambientes conectados selecionados precisam suportar a continuação após reinícios.",
   "2bcccc63d8bf9734": "Redefinir a continuação de threads após reinicializações para o padrão",
   "648e1a87627b7bf8": "Impede que o computador entre em repouso enquanto os agentes trabalham e permite o repouso quando terminam. Fechar a tampa do notebook ainda o coloca em repouso.",
+  "789ee0ae84df97d0": "Já mantido ativo enquanto o KQ Code está em execução.",
   "6c79046ad1a11f7d": "Redefinir manter acordado enquanto os agentes trabalham para o padrão",
+  "0d9f772b8c82cb3e": "Impede que o computador entre em repouso enquanto o KQ Code estiver em execução. Fechar a tampa do notebook ainda o coloca em repouso.",
+  "a3b451ffa6455eac": "Redefinir manter ativo enquanto estiver em execução para o padrão",
   "a468efeb1dea3419": "Inspecione processos, uso de recursos e logs neste ambiente.",
   "87cd79254ab0a7e9": "Inspecione processos, uso de recursos e logs em um ambiente por vez.",
   "191fbce0f977ee6b": "App",
@@ -33592,6 +33683,7 @@
   "dc537c6650e2c7b3": "cli instaladas versões mais novas disponíveis codex claude cursor grok fx kiro opencode",
   "e53f6cbec5550e10": "retomar em execução ativo interrompido trabalho reiniciar reboot máquina falha atualização do desktop automaticamente",
   "613eaeb9848690c9": "caffeinate repouso impedir manter acordado energia notebook tampa inibir",
+  "f44e3c4a9c24b91b": "caffeinate repouso impedir manter acordado energia notebook tampa inibir sempre execução",
   "97da9f198299a802": "equilibrado desempenho economia de bateria avançado git fetch verificação de provedores atualizar host energia monitor política de ociosidade",
   "2daed4667c7dad3b": "workspace padrão modo rascunho local worktree",
   "bc2c491bd598d957": "Submódulos",
@@ -33679,6 +33771,7 @@
   "e8e2f9a0ecbe0493": "pull request pr revisão guiada guia resumo mantenedor",
   "4d26c41ab19b17bb": "Instruções do guia de revisão",
   "2188f8c4a49df39f": "pull request pr revisão guiada guia preferências gosto prompt personalizado",
+  "df37239f89361ec7": "subagent route routing delegate model provider dispatch rules prompt instructions",
   "461a015c5a76d153": "comandos scripts setup executar servidor dev checkout worktree t3.json importar",
   "fa837fdbe5649031": "pastas rastreadas multi repo workspace code-workspace reescanear adicionar pasta",
   "56530cce23d87a06": "Ícone do ambiente",
@@ -37695,7 +37788,6 @@
   "6753deea17e91bf5": "Uso compartilhado do ChatGPT",
   "b3481abb98960bd9": "Totais",
   "8a86175b5560c0b4": "Detalhamento",
-  "8257030da7a4ad4e": "Modelo",
   "f144193ca84271f5": "Custo",
   "fc41173bcd7495a4": "Participação",
   "b4ae29a86f8a6ade": "Tokens",

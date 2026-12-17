@@ -389,14 +389,17 @@ function AgentRow(props: {
               {row.subagent?.disposition === "kept" ? (
                 <>
                   <MetaSeparator />
-                  <MetaText medium>{m(msg({ context: "subagent lifecycle badge" })`Kept`)}</MetaText>
+                  <MetaText medium>
+                    {m(msg({ context: "subagent lifecycle badge" })`Kept`)}
+                  </MetaText>
                 </>
               ) : null}
               <MetaElapsed
                 timing={{
                   status: row.status,
                   startedAt: row.startedAt === null ? null : DateTime.formatIso(row.startedAt),
-                  completedAt: row.completedAt === null ? null : DateTime.formatIso(row.completedAt),
+                  completedAt:
+                    row.completedAt === null ? null : DateTime.formatIso(row.completedAt),
                 }}
               />
               {presentation.runsOn === null ? null : (
@@ -420,7 +423,9 @@ function AgentRow(props: {
               </Text>
             ) : null
           }
-          onPress={target === null ? undefined : () => props.tree.onOpen(target, presentation.title)}
+          onPress={
+            target === null ? undefined : () => props.tree.onOpen(target, presentation.title)
+          }
           stop={stop}
         />
       </View>

@@ -18877,6 +18877,7 @@
   "bfec903268f98568": "en échec",
   "f89100d54ae622a7": "annulé",
   "80c1884a08d542b2": "interrompu",
+  "e85fab4700621edf": "Kept for reuse",
   "a004925201ea5f96": [
     "Extrait du terminal, ",
     [
@@ -19803,9 +19804,10 @@
       "label"
     ]
   ],
-  "2f1833ad03b2c8e2": "Agents précédents",
+  "11b01af05dc52aca": "Kept agents",
   "a5e8accd9ab1ecdd": "Impossible de fusionner en retour",
   "23d9cb78e50a71b5": "Impossible de déconnecter la session de l’agent",
+  "c8af23b3d625037b": "Could not retire subagent",
   "7816664d19416de2": [
     "Fusionner dans ",
     [
@@ -19823,6 +19825,12 @@
   "74a75caba8d196d3": "Fusionner cette conversation dans sa source",
   "70072b424c800470": [
     "Arrêter le sous-agent ",
+    [
+      "threadTitle"
+    ]
+  ],
+  "ca28782352462fb7": [
+    "Retire subagent ",
     [
       "threadTitle"
     ]
@@ -19851,6 +19859,7 @@
       "v": "v"
     }
   ],
+  "2c5cf354c44488ef": "Retire subagent",
   "075398ac562d74b0": "Déconnecter la session de l’agent",
   "dc702d4d869058ac": [
     "Impossible d’ajouter ",
@@ -30666,10 +30675,88 @@
   "d2ad2df4c015f417": "La règle de regroupement décide comment chaque checkout rejoint les groupes de projets de la barre latérale. La modifier peut déplacer un checkout vers un autre projet.",
   "0bdf6ae2117b6c23": "Vous ne trouvez pas un paramètre ? Gardez ce projet sélectionné ci-dessus et passez à n’importe quelle autre page de paramètres.",
   "3310e10f1efdc9bd": "Choisir une icône",
-  "8e312c92e9aaa529": "Choisissez un projet pour gérer son nom, son icône, ses checkouts et ses actions.",
+  "23a7eb567a9030be": "Choose a project to manage its name, icon, checkouts, subagent routes and actions.",
   "1fc8349c3ff7e61a": "Vos projets",
   "067beea7d8f6e2c9": "Afficher tous les environnements",
   "eb576a5feda7b535": "Ouvrir",
+  "52cefb86c8057123": "Let primary agent decide",
+  "d7eec7491dc7205c": "e.g. code-review, frontend, deep-research",
+  "0e29c9431682e538": "When should the primary agent select this route?",
+  "6db5ac99bbb629eb": "Agent provider",
+  "f479a498476d417d": [
+    "At most ",
+    [
+      "max"
+    ],
+    " routes can be configured."
+  ],
+  "bf5d46ca7cfcb68d": "Enter a route name.",
+  "eb3740bfcd43662d": [
+    "Route name must be at most ",
+    [
+      "max"
+    ],
+    " characters."
+  ],
+  "d294c76f8178dbf7": "Route name cannot contain <, >, `, or control characters.",
+  "ef15f81148638aed": "A route with this name already exists.",
+  "7542d58c108baa88": "Enter a route description so the primary agent knows when to select it.",
+  "0eb7ba3329fc0789": [
+    "Route description must be at most ",
+    [
+      "max"
+    ],
+    " characters."
+  ],
+  "3659f9c30ecf0bf1": "Add subagent route",
+  "8f68d26ceafcaba1": "Edit subagent route",
+  "add07a1ee9f62b41": "Describe when the primary agent should pick this route. Provider and model can be pinned or left for the primary agent to decide.",
+  "9621301d212ac696": "Route name",
+  "cbc4fe6277c0a4dd": "Route description",
+  "411880df542616b6": "Agent provider",
+  "f7781df15c16a51c": "Let primary agent decide",
+  "8257030da7a4ad4e": "Modèle",
+  "bdd951c942a68a4f": "Select a provider first to pin a specific model.",
+  "3175c13db5fd0065": "Model options",
+  "aba29e77e52bca46": "Delete",
+  "e3966cd3a234c90b": "Add route",
+  "3c8f60f3d1137e7a": "Primary agent decides",
+  "05b38f0ef8d002ee": [
+    [
+      "provider"
+    ],
+    " · Primary decides model"
+  ],
+  "de6dd5daeba4bedb": "Subagent routing",
+  "b3cfe92263ce15c8": "General delegation rules",
+  "13daf11f1188e141": "Injected into the primary agent's context on every turn for this project.",
+  "8da831f868dc6996": "Default delegation rules injected into the primary agent's context on every turn across projects. Individual projects can override them.",
+  "4d5d69235483917c": "Reset general delegation rules to default",
+  "a75b3a8bbbd701f2": "Mixed. Enter rules to apply to all selected targets.",
+  "167cbeb8bec6a1ec": "e.g. Always delegate code review to the reviewer subagent before building or committing.",
+  "3ab5d06c7acd54f2": "Subagent routes",
+  "480db2c46f139aa4": "Rules for this project that help the primary agent pick which provider and model to delegate subtasks to.",
+  "825f2549930d2b2a": "Default subagent routing rules across projects. Individual projects can override them.",
+  "6a68ba052805ad17": [
+    "Toggle route ",
+    [
+      "name"
+    ]
+  ],
+  "4083bbd4aa66bee2": [
+    "Edit route ",
+    [
+      "name"
+    ]
+  ],
+  "a8c4b04c6494db98": [
+    "Delete route ",
+    [
+      "name"
+    ]
+  ],
+  "393bc83dbd2fa38f": "No subagent routes configured. Add a route so the primary agent can dispatch subtasks by description.",
+  "dd989c6b7907875e": "disabled",
   "c2a156c79373dce9": "Commande de création",
   "bdcdd717b7d6bdb4": "Commande de suppression",
   "fde32582280275c3": "Disposition des worktrees",
@@ -32886,6 +32973,7 @@
   "57f49234792f5ab8": "Poursuivre les fils après un redémarrage",
   "786cf46a0c226dc5": "Activité en arrière-plan",
   "ed2b58aa84b4ca1c": "Empêcher la mise en veille pendant que les agents travaillent",
+  "bcc341dd97a21e89": "Empêcher la mise en veille pendant l’exécution",
   "cdc4bd4153a3c440": "Mode des nouveaux fils",
   "7977c8bfe083b169": "Les nouveaux worktrees partent du distant",
   "31024bdb03ce8c2e": "Répertoire de base pour l’ajout de projets",
@@ -33051,7 +33139,10 @@
   "e65136ce506339f5": "Tous les environnements connectés sélectionnés doivent prendre en charge la reprise après redémarrage.",
   "2bcccc63d8bf9734": "Réinitialiser la reprise des fils après un redémarrage à la valeur par défaut",
   "648e1a87627b7bf8": "Empêche l’ordinateur de se mettre en veille pendant que les agents travaillent, puis le laisse se mettre en veille quand ils ont terminé. Fermer le capot d’un portable le met quand même en veille.",
+  "789ee0ae84df97d0": "Déjà maintenu en éveil pendant que KQ Code est en cours d’exécution.",
   "6c79046ad1a11f7d": "Réinitialiser le maintien en éveil pendant que les agents travaillent à la valeur par défaut",
+  "0d9f772b8c82cb3e": "Empêche l’ordinateur de se mettre en veille pendant que KQ Code est en cours d’exécution. Fermer le capot d’un portable le met quand même en veille.",
+  "a3b451ffa6455eac": "Réinitialiser le maintien en éveil pendant l’exécution à la valeur par défaut",
   "a468efeb1dea3419": "Inspectez les processus, l’utilisation des ressources et les journaux de cet environnement.",
   "87cd79254ab0a7e9": "Inspectez les processus, l’utilisation des ressources et les journaux d’un environnement à la fois.",
   "191fbce0f977ee6b": "App",
@@ -33439,6 +33530,7 @@
   "dc537c6650e2c7b3": "installé cli versions plus récentes disponibles codex claude cursor grok fx kiro opencode",
   "e53f6cbec5550e10": "reprendre en cours actif interrompu travail redémarrer redémarrage machine plantage mise à jour bureau automatiquement",
   "613eaeb9848690c9": "caffeinate veille empêcher rester éveillé alimentation portable capot inhiber",
+  "f44e3c4a9c24b91b": "caffeinate veille empêcher rester éveillé alimentation portable capot inhiber toujours exécution",
   "97da9f198299a802": "équilibré performances économie batterie avancé git fetch fournisseur état actualisation hôte énergie surveillance inactif politique",
   "2daed4667c7dad3b": "espace de travail par défaut mode brouillon local worktree",
   "bc2c491bd598d957": "Sous-modules",
@@ -33526,6 +33618,7 @@
   "e8e2f9a0ecbe0493": "pull request pr revue guidée guide résumé mainteneur",
   "4d26c41ab19b17bb": "Instructions des guides de revue",
   "2188f8c4a49df39f": "pull request pr revue guidée guide préférences goût prompt personnalisé",
+  "df37239f89361ec7": "subagent route routing delegate model provider dispatch rules prompt instructions",
   "461a015c5a76d153": "commandes scripts configuration exécuter serveur de dev extraction worktree t3.json importer",
   "fa837fdbe5649031": "dossiers suivis multi dépôt espace de travail code-workspace réanalyser ajouter dossier",
   "56530cce23d87a06": "Icône de l’environnement",
@@ -37541,7 +37634,6 @@
   "6753deea17e91bf5": "Utilisation partagée ChatGPT",
   "b3481abb98960bd9": "Totaux",
   "8a86175b5560c0b4": "Répartition",
-  "8257030da7a4ad4e": "Modèle",
   "f144193ca84271f5": "Coût",
   "fc41173bcd7495a4": "Part",
   "b4ae29a86f8a6ade": "Tokens",

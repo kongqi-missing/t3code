@@ -69,10 +69,10 @@ macOS 的 `app-icon.icon` 项目需要用 Icon Composer 在 macOS 上重新导�
 - `origin` 是自有 fork（`https://github.com/kongqi-missing/t3code.git`），`upstream` 是官方仓库
   （`https://github.com/pingdotgg/t3code.git`）；`git remote get-url --push upstream` 返回 `DISABLE`，
   防止误推到上游。
-- `upstream/main` 已 fetch，当前记录 SHA 为 `aa1e4041ce39c850a78a561cf04c5b2aa9091abb`
-  （2026-12-08）。`git config rerere.enabled` 已开启。
-- 品牌层已提交为 `9b75ae6d8a358cf2cb552c22b70567ad7491e38b`
-  （`chore(fork): rebrand to KQ Code (unofficial)`），tag `fork-brand-v1` 已推送到 `origin`。
+- 当前稳定版基线已同步至 `v0.1.16`（`3350c92fbad649ae5d955a99afce9c9714c79ffb`，2026-12-12）。
+  `git config rerere.enabled` 已开启。
+- 品牌层已在 `v0.1.16` 基线上重建并打 tag `fork-brand-v2`（原 `fork-brand-v1` 与同步前提交保存在
+  `backup/pre-v0.1.16-sync`）。
 - **更新路径是源码同步，不是二进制自动更新**：本 fork 的 Windows 安装包不带
   `resources/app-update.yml`，DesktopUpdates 会显示「no update feed is configured」。官方修复通过
   `git fetch upstream` + 人工 merge + 重新打包进入改版；不配置自动 merge、不配置官方 release feed。

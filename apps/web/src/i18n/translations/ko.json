@@ -16601,6 +16601,7 @@
   "bfec903268f98568": "실패",
   "f89100d54ae622a7": "취소됨",
   "80c1884a08d542b2": "중단됨",
+  "e85fab4700621edf": "Kept for reuse",
   "a004925201ea5f96": [
     "터미널 발췌, ",
     [
@@ -17481,9 +17482,10 @@
     ],
     "에서 상위 에이전트 열기"
   ],
-  "2f1833ad03b2c8e2": "이전 에이전트",
+  "11b01af05dc52aca": "Kept agents",
   "a5e8accd9ab1ecdd": "다시 병합할 수 없습니다",
   "23d9cb78e50a71b5": "에이전트 세션 연결을 끊을 수 없습니다",
+  "c8af23b3d625037b": "Could not retire subagent",
   "7816664d19416de2": [
     [
       "parentTitle"
@@ -17506,6 +17508,12 @@
       "threadTitle"
     ],
     " 중지"
+  ],
+  "ca28782352462fb7": [
+    "Retire subagent ",
+    [
+      "threadTitle"
+    ]
   ],
   "010274c4de338057": [
     "계보 · ",
@@ -17531,6 +17539,7 @@
     },
     " 실패"
   ],
+  "2c5cf354c44488ef": "Retire subagent",
   "075398ac562d74b0": "에이전트 세션 연결 끊기",
   "dc702d4d869058ac": [
     [
@@ -27636,10 +27645,88 @@
   "d2ad2df4c015f417": "그룹화 규칙은 각 체크아웃이 사이드바의 프로젝트 그룹에 합쳐지는 방식을 결정합니다. 변경하면 체크아웃이 다른 프로젝트로 이동할 수 있습니다.",
   "0bdf6ae2117b6c23": "설정을 찾을 수 없나요? 위에서 이 프로젝트를 선택한 채로 다른 설정 페이지로 이동하세요.",
   "3310e10f1efdc9bd": "아이콘 선택",
-  "8e312c92e9aaa529": "이름, 아이콘, 체크아웃, 작업을 관리할 프로젝트를 선택하세요.",
+  "23a7eb567a9030be": "Choose a project to manage its name, icon, checkouts, subagent routes and actions.",
   "1fc8349c3ff7e61a": "내 프로젝트",
   "067beea7d8f6e2c9": "모든 환경 표시",
   "eb576a5feda7b535": "열기",
+  "52cefb86c8057123": "Let primary agent decide",
+  "d7eec7491dc7205c": "e.g. code-review, frontend, deep-research",
+  "0e29c9431682e538": "When should the primary agent select this route?",
+  "6db5ac99bbb629eb": "Agent provider",
+  "f479a498476d417d": [
+    "At most ",
+    [
+      "max"
+    ],
+    " routes can be configured."
+  ],
+  "bf5d46ca7cfcb68d": "Enter a route name.",
+  "eb3740bfcd43662d": [
+    "Route name must be at most ",
+    [
+      "max"
+    ],
+    " characters."
+  ],
+  "d294c76f8178dbf7": "Route name cannot contain <, >, `, or control characters.",
+  "ef15f81148638aed": "A route with this name already exists.",
+  "7542d58c108baa88": "Enter a route description so the primary agent knows when to select it.",
+  "0eb7ba3329fc0789": [
+    "Route description must be at most ",
+    [
+      "max"
+    ],
+    " characters."
+  ],
+  "3659f9c30ecf0bf1": "Add subagent route",
+  "8f68d26ceafcaba1": "Edit subagent route",
+  "add07a1ee9f62b41": "Describe when the primary agent should pick this route. Provider and model can be pinned or left for the primary agent to decide.",
+  "9621301d212ac696": "Route name",
+  "cbc4fe6277c0a4dd": "Route description",
+  "411880df542616b6": "Agent provider",
+  "f7781df15c16a51c": "Let primary agent decide",
+  "8257030da7a4ad4e": "모델",
+  "bdd951c942a68a4f": "Select a provider first to pin a specific model.",
+  "3175c13db5fd0065": "Model options",
+  "aba29e77e52bca46": "Delete",
+  "e3966cd3a234c90b": "Add route",
+  "3c8f60f3d1137e7a": "Primary agent decides",
+  "05b38f0ef8d002ee": [
+    [
+      "provider"
+    ],
+    " · Primary decides model"
+  ],
+  "de6dd5daeba4bedb": "Subagent routing",
+  "b3cfe92263ce15c8": "General delegation rules",
+  "13daf11f1188e141": "Injected into the primary agent's context on every turn for this project.",
+  "8da831f868dc6996": "Default delegation rules injected into the primary agent's context on every turn across projects. Individual projects can override them.",
+  "4d5d69235483917c": "Reset general delegation rules to default",
+  "a75b3a8bbbd701f2": "Mixed. Enter rules to apply to all selected targets.",
+  "167cbeb8bec6a1ec": "e.g. Always delegate code review to the reviewer subagent before building or committing.",
+  "3ab5d06c7acd54f2": "Subagent routes",
+  "480db2c46f139aa4": "Rules for this project that help the primary agent pick which provider and model to delegate subtasks to.",
+  "825f2549930d2b2a": "Default subagent routing rules across projects. Individual projects can override them.",
+  "6a68ba052805ad17": [
+    "Toggle route ",
+    [
+      "name"
+    ]
+  ],
+  "4083bbd4aa66bee2": [
+    "Edit route ",
+    [
+      "name"
+    ]
+  ],
+  "a8c4b04c6494db98": [
+    "Delete route ",
+    [
+      "name"
+    ]
+  ],
+  "393bc83dbd2fa38f": "No subagent routes configured. Add a route so the primary agent can dispatch subtasks by description.",
+  "dd989c6b7907875e": "disabled",
   "c2a156c79373dce9": "생성 명령",
   "bdcdd717b7d6bdb4": "제거 명령",
   "fde32582280275c3": "워크트리 레이아웃",
@@ -29742,6 +29829,7 @@
   "57f49234792f5ab8": "다시 시작 후 스레드 계속",
   "786cf46a0c226dc5": "백그라운드 활동",
   "ed2b58aa84b4ca1c": "에이전트 작업 중 절전 방지",
+  "bcc341dd97a21e89": "실행 중 절전 방지",
   "cdc4bd4153a3c440": "새 스레드 모드",
   "7977c8bfe083b169": "새 워크트리를 원격에서 시작",
   "31024bdb03ce8c2e": "프로젝트 추가 기본 디렉터리",
@@ -29909,7 +29997,10 @@
   "e65136ce506339f5": "선택한 모든 연결된 환경이 재시작 후 계속을 지원해야 합니다.",
   "2bcccc63d8bf9734": "다시 시작 후 스레드 계속 기본값으로 재설정",
   "648e1a87627b7bf8": "에이전트가 작업하는 동안 컴퓨터가 절전 모드로 전환되지 않게 하고, 작업이 끝나면 절전을 허용합니다. 노트북 덮개를 닫으면 여전히 절전 모드로 전환됩니다.",
+  "789ee0ae84df97d0": "KQ Code 실행 중 이미 절전 방지가 적용되고 있습니다.",
   "6c79046ad1a11f7d": "에이전트 작업 중 절전 방지 기본값으로 재설정",
+  "0d9f772b8c82cb3e": "KQ Code가 실행되는 동안 컴퓨터가 절전 모드로 전환되지 않게 합니다. 노트북 덮개를 닫으면 여전히 절전 모드로 전환됩니다.",
+  "a3b451ffa6455eac": "실행 중 절전 방지 기본값으로 재설정",
   "a468efeb1dea3419": "이 환경의 프로세스, 리소스 사용량, 로그를 검사합니다.",
   "87cd79254ab0a7e9": "한 번에 한 환경의 프로세스, 리소스 사용량, 로그를 검사합니다.",
   "191fbce0f977ee6b": "앱",
@@ -30297,6 +30388,7 @@
   "dc537c6650e2c7b3": "설치된 CLI 버전 최신 사용 가능 Codex Claude Cursor Grok fx Kiro OpenCode",
   "e53f6cbec5550e10": "재개 실행 중 활성 중단된 작업 다시 시작 재부팅 머신 충돌 데스크톱 업데이트 자동",
   "613eaeb9848690c9": "caffeinate 절전 방지 깨어 있기 전원 노트북 덮개 inhibit",
+  "f44e3c4a9c24b91b": "caffeinate 절전 방지 깨어 있기 전원 노트북 덮개 inhibit 항상 실행 중",
   "97da9f198299a802": "균형 성능 배터리 절약 고급 git 가져오기 제공자 상태 새로 고침 호스트 전원 모니터 유휴 정책",
   "2daed4667c7dad3b": "기본 작업 영역 모드 초안 로컬 워크트리",
   "bc2c491bd598d957": "하위 모듈",
@@ -30384,6 +30476,7 @@
   "e8e2f9a0ecbe0493": "풀 리퀘스트 PR 안내 검토 가이드 요약 관리자",
   "4d26c41ab19b17bb": "검토 가이드 지침",
   "2188f8c4a49df39f": "풀 리퀘스트 PR 안내 검토 가이드 기본 설정 취향 프롬프트 사용자 지정",
+  "df37239f89361ec7": "subagent route routing delegate model provider dispatch rules prompt instructions",
   "461a015c5a76d153": "명령 스크립트 설정 실행 개발 서버 체크아웃 워크트리 t3.json 가져오기",
   "fa837fdbe5649031": "추적 폴더 멀티 저장소 작업 영역 code-workspace 다시 스캔 폴더 추가",
   "56530cce23d87a06": "환경 아이콘",
@@ -34109,7 +34202,6 @@
   "6753deea17e91bf5": "ChatGPT 공유 사용량",
   "b3481abb98960bd9": "합계",
   "8a86175b5560c0b4": "분석",
-  "8257030da7a4ad4e": "모델",
   "f144193ca84271f5": "비용",
   "fc41173bcd7495a4": "비율",
   "b4ae29a86f8a6ade": "토큰",

@@ -3156,100 +3156,94 @@ const make = Effect.gen(function* () {
         resolvedProjectSettings === undefined
           ? undefined
           : normalizeSubagentRoutingRules(resolvedProjectSettings.subagentRoutingRules);
-      const reusableSubagents: ReadonlyArray<OrchestratorMcpReusableSubagent> =
-        parent === undefined
-          ? []
-          : yield* Effect.gen(function* () {
-              const records = yield* loadThreadRecords(parent.thread.id, ["subagents"]);
-              const byChild = new Map<ThreadId, Array<OrchestrationV2Subagent>>();
-              for (const task of records.subagents) {
-                if (
-                  task.origin !== "app_owned" ||
-                  task.childThreadId === null ||
-                  task.remoteChild !== undefined
-                ) {
-                  continue;
-                }
-                const list = byChild.get(task.childThreadId) ?? [];
-                list.push(task);
-                byChild.set(task.childThreadId, list);
-              }
-              const candidates: Array<OrchestrationV2Subagent> = [];
-              for (const tasks of byChild.values()) {
-                if (
-                  tasks.some(
-                    (task) =>
-                      isOrchestrationV2WorkActive(task.status) || task.disposition === "retired",
-                  )
-                ) {
-                  continue;
-                }
-                const latest = tasks.reduce((best, candidate) => {
-                  const candidateTime = DateTime.toEpochMillis(
-                    candidate.startedAt ?? candidate.updatedAt,
-                  );
-                  const bestTime = DateTime.toEpochMillis(best.startedAt ?? best.updatedAt);
-                  if (candidateTime !== bestTime) {
-                    return candidateTime > bestTime ? candidate : best;
-                  }
-                  return DateTime.toEpochMillis(candidate.updatedAt) >=
-                    DateTime.toEpochMillis(best.updatedAt)
-                    ? candidate
-                    : best;
-                });
-                if (
-                  latest.status !== "completed" &&
-                  latest.status !== "failed" &&
-                  latest.status !== "cancelled" &&
-                  latest.status !== "interrupted"
-                ) {
-                  continue;
-                }
-                candidates.push(latest);
-              }
-              candidates.sort((left, right) => {
-                const keptDelta =
-                  Number(right.disposition === "kept") - Number(left.disposition === "kept");
-                if (keptDelta !== 0) return keptDelta;
-                const rightTime = DateTime.toEpochMillis(
-                  right.completedAt ?? right.startedAt ?? right.updatedAt,
-                );
-                const leftTime = DateTime.toEpochMillis(
-                  left.completedAt ?? left.startedAt ?? left.updatedAt,
-                );
-                return rightTime - leftTime;
-              });
-              const verified: Array<OrchestratorMcpReusableSubagent> = [];
-              for (const task of candidates) {
-                if (verified.length >= 20) break;
-                if (task.childThreadId === null) continue;
-                const shell = yield* threadManagement
-                  .getThreadShell(task.childThreadId)
-                  .pipe(Effect.orElseSucceed(() => null));
-                if (
-                  shell === null ||
-                  shell.deletedAt !== null ||
-                  shell.archivedAt !== null ||
-                  shell.activeRunId !== null ||
-                  shell.pendingRuntimeRequest !== null
-                ) {
-                  continue;
-                }
-                verified.push({
-                  taskId: task.id,
-                  childThreadId: task.childThreadId,
-                  title: shell.title ?? task.title,
-                  ...(task.routeName === undefined ? {} : { route: task.routeName }),
-                  providerInstanceId: shell.modelSelection.instanceId,
-                  model: shell.modelSelection.model,
-                  status: task.status as TerminalTaskStatus,
-                  ...(task.disposition === undefined ? {} : { disposition: task.disposition }),
-                  completedAt:
-                    task.completedAt === null ? null : DateTime.formatIso(task.completedAt),
-                });
-              }
-              return verified;
-            });
+      const reusableSubagents: Array<OrchestratorMcpReusableSubagent> = [];
+      if (parent !== undefined) {
+        const records = yield* loadThreadRecords(parent.thread.id, ["subagents"]);
+        const byChild = new Map<ThreadId, Array<OrchestrationV2Subagent>>();
+        for (const task of records.subagents) {
+          if (
+            task.origin !== "app_owned" ||
+            task.childThreadId === null ||
+            task.remoteChild !== undefined
+          ) {
+            continue;
+          }
+          const list = byChild.get(task.childThreadId) ?? [];
+          list.push(task);
+          byChild.set(task.childThreadId, list);
+        }
+        const candidates: Array<OrchestrationV2Subagent> = [];
+        for (const tasks of byChild.values()) {
+          if (
+            tasks.some(
+              (task) => isOrchestrationV2WorkActive(task.status) || task.disposition === "retired",
+            )
+          ) {
+            continue;
+          }
+          const latest = tasks.reduce((best, candidate) => {
+            const candidateTime = DateTime.toEpochMillis(
+              candidate.startedAt ?? candidate.updatedAt,
+            );
+            const bestTime = DateTime.toEpochMillis(best.startedAt ?? best.updatedAt);
+            if (candidateTime !== bestTime) {
+              return candidateTime > bestTime ? candidate : best;
+            }
+            return DateTime.toEpochMillis(candidate.updatedAt) >=
+              DateTime.toEpochMillis(best.updatedAt)
+              ? candidate
+              : best;
+          });
+          if (
+            latest.status !== "completed" &&
+            latest.status !== "failed" &&
+            latest.status !== "cancelled" &&
+            latest.status !== "interrupted"
+          ) {
+            continue;
+          }
+          candidates.push(latest);
+        }
+        candidates.sort((left, right) => {
+          const keptDelta =
+            Number(right.disposition === "kept") - Number(left.disposition === "kept");
+          if (keptDelta !== 0) return keptDelta;
+          const rightTime = DateTime.toEpochMillis(
+            right.completedAt ?? right.startedAt ?? right.updatedAt,
+          );
+          const leftTime = DateTime.toEpochMillis(
+            left.completedAt ?? left.startedAt ?? left.updatedAt,
+          );
+          return rightTime - leftTime;
+        });
+        for (const task of candidates) {
+          if (reusableSubagents.length >= 20) break;
+          if (task.childThreadId === null) continue;
+          const shell = yield* threadManagement
+            .getThreadShell(task.childThreadId)
+            .pipe(Effect.orElseSucceed(() => null));
+          if (
+            shell === null ||
+            shell.deletedAt !== null ||
+            shell.archivedAt !== null ||
+            shell.activeRunId !== null ||
+            shell.pendingRuntimeRequest !== null
+          ) {
+            continue;
+          }
+          reusableSubagents.push({
+            taskId: task.id,
+            childThreadId: task.childThreadId,
+            title: shell.title ?? task.title,
+            ...(task.routeName === undefined ? {} : { route: task.routeName }),
+            providerInstanceId: shell.modelSelection.instanceId,
+            model: shell.modelSelection.model,
+            status: task.status as TerminalTaskStatus,
+            ...(task.disposition === undefined ? {} : { disposition: task.disposition }),
+            completedAt: task.completedAt === null ? null : DateTime.formatIso(task.completedAt),
+          });
+        }
+      }
       return {
         parentThreadId: parent?.thread.id ?? null,
         inheritedProviderInstanceId: inherited?.instanceId ?? null,

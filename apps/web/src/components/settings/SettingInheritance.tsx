@@ -3,9 +3,11 @@ import {
   DEFAULT_SERVER_SETTINGS,
   globalIdleCompaction,
   IdleCompactionMode,
+  type KeepAwakeMode,
   PROJECT_FILE_BACKED_SETTINGS,
   type ProjectFileBackedSettingKey,
   resolveEnvironmentMachineKind,
+  resolveKeepAwakeMode,
   type ServerSettings,
   type WorktreeSubmodules,
 } from "@t3tools/contracts";
@@ -58,6 +60,12 @@ const BACKGROUND_ACTIVITY_PROFILE_LABELS: Record<string, string | Msg> = {
   performance: msg("Performance"),
   "battery-saver": msg("Battery saver"),
   custom: msg({ context: "background activity power profile" })`Advanced`,
+};
+
+const KEEP_AWAKE_MODE_LABELS: Record<KeepAwakeMode, string | Msg> = {
+  off: msg({ context: "keep awake mode" })`Off`,
+  "while-agents-work": msg({ context: "keep awake mode" })`While agents work`,
+  "while-running": msg({ context: "keep awake mode" })`While running`,
 };
 
 function formatValue(
@@ -114,6 +122,12 @@ function formatValue(
       const mode = IdleCompactionMode.literals.find((candidate) => candidate === value);
       if (mode) return idleCompactionModeLabel(mode, resolve);
     }
+    if (
+      (key === "keepAwakeWhileAgentsWork" || key === "keepAwakeWhileRunning") &&
+      value in KEEP_AWAKE_MODE_LABELS
+    ) {
+      return resolve(KEEP_AWAKE_MODE_LABELS[value as KeepAwakeMode]);
+    }
     return value === "" ? resolve(msg("Empty")) : value;
   }
   if (Array.isArray(value)) {
@@ -155,9 +169,13 @@ function formatValue(
 }
 
 function settingValueForLayer(settings: ServerSettings, key: keyof ServerSettings): unknown {
-  return key === "idleCompaction" || key === "compactIdleThreads"
-    ? globalIdleCompaction(settings)
-    : settings[key];
+  if (key === "idleCompaction" || key === "compactIdleThreads") {
+    return globalIdleCompaction(settings);
+  }
+  if (key === "keepAwakeWhileAgentsWork" || key === "keepAwakeWhileRunning") {
+    return resolveKeepAwakeMode(settings);
+  }
+  return settings[key];
 }
 
 export function isEnvironmentSettingCustomized(

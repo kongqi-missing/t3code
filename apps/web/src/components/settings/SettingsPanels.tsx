@@ -25,8 +25,11 @@ import {
 import {
   DEFAULT_UNIFIED_SETTINGS,
   type DiffLayout,
+  type KeepAwakeMode,
+  keepAwakeModePatch,
   MAX_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   MIN_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
+  resolveKeepAwakeMode,
   type ResponseStreamingMode,
   type QuitConfirmationMode,
   SidebarProjectSortOrder,
@@ -646,11 +649,8 @@ export function useSettingsRestore(onRestored?: () => void) {
       ? [gt`Continue threads after restarts`]
       : []),
     ...(isBackgroundActivityDirty ? [gt`Background activity`] : []),
-    ...(settings.keepAwakeWhileAgentsWork !== DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileAgentsWork
-      ? [gt`Keep awake while agents work`]
-      : []),
-    ...(settings.keepAwakeWhileRunning !== DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileRunning
-      ? [gt`Keep awake while running`]
+    ...(resolveKeepAwakeMode(settings) !== resolveKeepAwakeMode(DEFAULT_UNIFIED_SETTINGS)
+      ? [gt`Keep awake`]
       : []),
     ...(settings.defaultThreadEnvMode !== DEFAULT_UNIFIED_SETTINGS.defaultThreadEnvMode
       ? [gt`New thread mode`]
@@ -2463,12 +2463,38 @@ export function ThreadsSettingsPanel() {
   );
 }
 
+const KEEP_AWAKE_MODE_LABELS: Record<KeepAwakeMode, string | Msg> = {
+  off: msg({ context: "keep awake mode" })`Off`,
+  "while-agents-work": msg({ context: "keep awake mode" })`While agents work`,
+  "while-running": msg({ context: "keep awake mode" })`While running`,
+};
+
+const KEEP_AWAKE_MODE_DESCRIPTIONS: Record<KeepAwakeMode, string | Msg> = {
+  off: msg("Allow the computer to sleep normally."),
+  "while-agents-work": msg(
+    "Stop the computer from going to sleep while agents are working, and let it sleep once they finish. Closing a laptop lid still puts it to sleep.",
+  ),
+  "while-running": msg(
+    "Stop the computer from going to sleep while KQ Code is running. Closing a laptop lid still puts it to sleep.",
+  ),
+};
+
 export function MaintenanceSettingsPanel() {
   const setting = useSearchableSetting();
+  const messages = useMessages();
   const gt = useGT();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const keepAwakeWhileRunningMixed = useScopedSettingsMixed(["keepAwakeWhileRunning"]);
+  const keepAwakeWhileAgentsWorkMixed = useScopedSettingsMixed(["keepAwakeWhileAgentsWork"]);
+  const keepAwakeMixed =
+    keepAwakeWhileRunningMixed ||
+    (!settings.keepAwakeWhileRunning && keepAwakeWhileAgentsWorkMixed);
+  const keepAwakeMode = resolveKeepAwakeMode(settings);
+  const canResetKeepAwake =
+    keepAwakeMixed ||
+    settings.keepAwakeWhileAgentsWork !== DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileAgentsWork ||
+    settings.keepAwakeWhileRunning !== DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileRunning;
   const { scope, environment, connectedEnvironments } = useSettingsScope();
   const environmentId = environment?.environmentId ?? null;
   const isEnvironmentScope = scope.environmentIds.length === 1 && environmentId !== null;
@@ -2549,49 +2575,21 @@ export function MaintenanceSettingsPanel() {
         <BackgroundActivitySettingsRow />
         <SettingsRow
           serverScoped
-          settingKeys={["keepAwakeWhileAgentsWork"]}
-          {...setting("keep-awake-while-agents-work")}
-          description={gt`Stop the computer from going to sleep while agents are working, and let it sleep once they finish. Closing a laptop lid still puts it to sleep.`}
-          status={
-            settings.keepAwakeWhileRunning && !keepAwakeWhileRunningMixed
-              ? gt`Already kept awake while KQ Code is running.`
-              : undefined
+          settingKeys={["keepAwakeWhileAgentsWork", "keepAwakeWhileRunning"]}
+          mixed={keepAwakeMixed}
+          {...setting("keep-awake")}
+          description={
+            keepAwakeMixed
+              ? gt`The selected environments use different keep-awake modes.`
+              : messages(KEEP_AWAKE_MODE_DESCRIPTIONS[keepAwakeMode])
           }
           resetAction={
-            settings.keepAwakeWhileAgentsWork !==
-            DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileAgentsWork ? (
+            canResetKeepAwake ? (
               <SettingResetButton
-                ariaLabel={gt`Reset keep awake while agents work to default`}
+                ariaLabel={gt`Reset keep awake to default`}
                 onClick={() =>
                   updateSettings({
                     keepAwakeWhileAgentsWork: DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileAgentsWork,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <ScopedSwitch
-              settingKeys={["keepAwakeWhileAgentsWork"]}
-              checked={settings.keepAwakeWhileAgentsWork}
-              onCheckedChange={(checked) =>
-                updateSettings({ keepAwakeWhileAgentsWork: Boolean(checked) })
-              }
-              aria-label={gt`Keep awake while agents work`}
-            />
-          }
-        />
-        <SettingsRow
-          serverScoped
-          settingKeys={["keepAwakeWhileRunning"]}
-          {...setting("keep-awake-while-running")}
-          description={gt`Stop the computer from going to sleep while KQ Code is running. Closing a laptop lid still puts it to sleep.`}
-          resetAction={
-            settings.keepAwakeWhileRunning !== DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileRunning ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset keep awake while running to default`}
-                onClick={() =>
-                  updateSettings({
                     keepAwakeWhileRunning: DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileRunning,
                   })
                 }
@@ -2599,14 +2597,35 @@ export function MaintenanceSettingsPanel() {
             ) : null
           }
           control={
-            <ScopedSwitch
-              settingKeys={["keepAwakeWhileRunning"]}
-              checked={settings.keepAwakeWhileRunning}
-              onCheckedChange={(checked) =>
-                updateSettings({ keepAwakeWhileRunning: Boolean(checked) })
-              }
-              aria-label={gt`Keep awake while running`}
-            />
+            <Select
+              value={keepAwakeMixed ? null : keepAwakeMode}
+              onValueChange={(value) => {
+                if (value === "off" || value === "while-agents-work" || value === "while-running") {
+                  updateSettings(keepAwakeModePatch(value));
+                }
+              }}
+            >
+              <SelectTrigger size="sm" className="w-full sm:w-48" aria-label={gt`Keep awake`}>
+                <SelectValue>
+                  {(value: KeepAwakeMode | null) =>
+                    value === null
+                      ? gt({ context: "values differ across targets" })`Mixed`
+                      : messages(KEEP_AWAKE_MODE_LABELS[value])
+                  }
+                </SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                <SelectItem hideIndicator value="off">
+                  {messages(KEEP_AWAKE_MODE_LABELS.off)}
+                </SelectItem>
+                <SelectItem hideIndicator value="while-agents-work">
+                  {messages(KEEP_AWAKE_MODE_LABELS["while-agents-work"])}
+                </SelectItem>
+                <SelectItem hideIndicator value="while-running">
+                  {messages(KEEP_AWAKE_MODE_LABELS["while-running"])}
+                </SelectItem>
+              </SelectPopup>
+            </Select>
           }
         />
       </SettingsSection>

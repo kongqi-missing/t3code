@@ -4,9 +4,12 @@ import {
   AuthSettingsWriteScope,
   BranchNamingMode,
   DEFAULT_SERVER_SETTINGS,
+  type KeepAwakeMode,
+  keepAwakeModePatch,
   MAX_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   MIN_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   PROJECT_SCOPED_SERVER_SETTING_KEYS,
+  resolveKeepAwakeMode,
   type EnvironmentId,
   type ProjectScopedServerSettingKey,
   type ResponseStreamingMode,
@@ -135,6 +138,28 @@ const STREAMING_CHOICES: ReadonlyArray<Choice<ResponseStreamingMode>> = [
     value: "paragraph",
     title: msg("Finished paragraphs"),
     description: msg("Show each paragraph or code block as it completes."),
+  },
+];
+
+const KEEP_AWAKE_CHOICES: ReadonlyArray<Choice<KeepAwakeMode>> = [
+  {
+    value: "off",
+    title: msg({ context: "keep awake mode" })`Off`,
+    description: msg("Allow the computer to sleep normally."),
+  },
+  {
+    value: "while-agents-work",
+    title: msg({ context: "keep awake mode" })`While agents work`,
+    description: msg(
+      "Stop the computer from sleeping while agents work. Closing a laptop lid still sleeps it.",
+    ),
+  },
+  {
+    value: "while-running",
+    title: msg({ context: "keep awake mode" })`While running`,
+    description: msg(
+      "Stop the computer from sleeping while KQ Code is running. Closing a laptop lid still sleeps it.",
+    ),
   },
 ];
 
@@ -655,6 +680,11 @@ export function ServerSettingsScreen() {
 
   const firstTarget = selectedTargets[0] ?? null;
   const afterDays = autoSettleRef?.settings.sidebarAutoSettleAfterDays ?? null;
+  const keepAwakeMode: KeepAwakeMode | null = displayTargets.every(
+    (entry) => resolveKeepAwakeMode(entry.settings) === resolveKeepAwakeMode(reference.settings),
+  )
+    ? resolveKeepAwakeMode(reference.settings)
+    : null;
 
   return (
     <View layout={{ flex: 1 }}>
@@ -873,6 +903,18 @@ export function ServerSettingsScreen() {
           <MaintenanceSections
             projectSelected={projectSelected}
             toggle={toggle}
+            keepAwake={{
+              mode: keepAwakeMode,
+              mixed: !pending && keepAwakeMode === null,
+              disabled:
+                disabledFor("keepAwakeWhileAgentsWork") || disabledFor("keepAwakeWhileRunning"),
+              footer:
+                managed("keepAwakeWhileRunning", "keepAwakeWhileAgentsWork") ??
+                (projectSelected
+                  ? m(msg("Environment-wide setting. Select All projects to change it."))
+                  : undefined),
+              onChange: (mode) => write(keepAwakeModePatch(mode)),
+            }}
             onOpenEnvironment={(environmentId) => navigation.push("Environment", { environmentId })}
             targets={selectedTargets}
           />
@@ -890,17 +932,21 @@ function MaintenanceSections(props: {
   readonly projectSelected: boolean;
   readonly targets: ReadonlyArray<SettingsTarget>;
   readonly toggle: (
-    key:
-      | "enableProviderUpdateChecks"
-      | "continueThreadsAfterServerUpdate"
-      | "keepAwakeWhileAgentsWork"
-      | "keepAwakeWhileRunning",
+    key: "enableProviderUpdateChecks" | "continueThreadsAfterServerUpdate",
     title: string,
     description: string,
   ) => ReactNode;
+  readonly keepAwake: {
+    readonly mode: KeepAwakeMode | null;
+    readonly mixed: boolean;
+    readonly disabled: boolean;
+    readonly footer: string | undefined;
+    readonly onChange: (mode: KeepAwakeMode) => void;
+  };
   readonly onOpenEnvironment: (environmentId: SettingsTarget["environmentId"]) => void;
 }) {
   const m = useMessages();
+  const keepAwakeTitle = m(msg("Keep awake"));
   return (
     <>
       {props.projectSelected ? null : (
@@ -932,24 +978,21 @@ function MaintenanceSections(props: {
           m(msg("Continue after restart")),
           m(msg("Resume interrupted threads after an update or restart.")),
         )}
-        {props.toggle(
-          "keepAwakeWhileAgentsWork",
-          m(msg("Keep awake while agents work")),
-          m(
-            msg(
-              "Stop the computer from sleeping while agents work. Closing a laptop lid still sleeps it.",
-            ),
-          ),
-        )}
-        {props.toggle(
-          "keepAwakeWhileRunning",
-          m(msg("Keep awake while running")),
-          m(
-            msg(
-              "Stop the computer from sleeping while KQ Code is running. Closing a laptop lid still sleeps it.",
-            ),
-          ),
-        )}
+      </GroupedSection>
+      <GroupedSection
+        title={props.keepAwake.mixed ? `${keepAwakeTitle} · ${m(msg("Mixed"))}` : keepAwakeTitle}
+        {...footerOf(props.keepAwake.footer)}
+      >
+        {KEEP_AWAKE_CHOICES.map((option) => (
+          <ChoiceRow
+            key={option.value}
+            title={m(option.title)}
+            description={m(option.description)}
+            selected={props.keepAwake.mode === option.value}
+            disabled={props.keepAwake.disabled}
+            onPress={() => props.keepAwake.onChange(option.value)}
+          />
+        ))}
       </GroupedSection>
     </>
   );

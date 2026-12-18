@@ -969,19 +969,14 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
-    id: "keep-awake-while-agents-work",
-    title: msg("Keep awake while agents work"),
-    to: "/settings/maintenance",
-    scope: "environment-defaults",
-    searchTerms: [msg("caffeinate sleep prevent stay awake power laptop lid inhibit")],
-  },
-  {
-    id: "keep-awake-while-running",
-    title: msg("Keep awake while running"),
+    id: "keep-awake",
+    title: msg("Keep awake"),
     to: "/settings/maintenance",
     scope: "environment-defaults",
     searchTerms: [
-      msg("caffeinate sleep prevent stay awake power laptop lid inhibit always running"),
+      msg(
+        "caffeinate sleep prevent stay awake power laptop lid inhibit agents work always running",
+      ),
     ],
   },
   {

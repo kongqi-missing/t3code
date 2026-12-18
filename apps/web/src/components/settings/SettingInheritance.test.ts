@@ -148,3 +148,74 @@ describe("settingInheritanceLayers agent feedback", () => {
     ]);
   });
 });
+
+describe("settingInheritanceLayers keep awake", () => {
+  it("maps keep-awake boolean pairs into three modes, including legacy (true, true)", () => {
+    const cases = [
+      [
+        {
+          ...DEFAULT_SERVER_SETTINGS,
+          keepAwakeWhileAgentsWork: true,
+          keepAwakeWhileRunning: false,
+        },
+        [
+          ["environment", "Inherits", false],
+          ["built-in", "While agents work", true],
+        ],
+      ],
+      [
+        {
+          ...DEFAULT_SERVER_SETTINGS,
+          keepAwakeWhileAgentsWork: false,
+          keepAwakeWhileRunning: false,
+        },
+        [
+          ["environment", "Off", true],
+          ["built-in", "While agents work", false],
+        ],
+      ],
+      [
+        {
+          ...DEFAULT_SERVER_SETTINGS,
+          keepAwakeWhileAgentsWork: false,
+          keepAwakeWhileRunning: true,
+        },
+        [
+          ["environment", "While running", true],
+          ["built-in", "While agents work", false],
+        ],
+      ],
+      [
+        {
+          ...DEFAULT_SERVER_SETTINGS,
+          keepAwakeWhileAgentsWork: true,
+          keepAwakeWhileRunning: true,
+        },
+        [
+          ["environment", "While running", true],
+          ["built-in", "While agents work", false],
+        ],
+      ],
+    ] as const;
+
+    for (const [settings, expected] of cases) {
+      const layers = settingInheritanceLayers(
+        {
+          environmentId,
+          label: "Laptop",
+          projectId: null,
+          ...resolveProjectSettings(settings, projectId),
+        },
+        settings,
+        "keepAwakeWhileAgentsWork",
+      );
+      expect(layers.map((layer) => [layer.key, layer.value, layer.effective])).toEqual(expected);
+      expect(isEnvironmentSettingCustomized(settings, "keepAwakeWhileAgentsWork")).toBe(
+        expected[0][2],
+      );
+      expect(isEnvironmentSettingCustomized(settings, "keepAwakeWhileRunning")).toBe(
+        expected[0][2],
+      );
+    }
+  });
+});

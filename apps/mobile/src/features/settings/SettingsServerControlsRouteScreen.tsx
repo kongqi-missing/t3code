@@ -6,6 +6,9 @@ import { readEnvironmentScope, useEnvironmentsWithScope } from "../../state/sess
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { AppText as Text } from "../../components/ui/AppText";
 import {
+  type KeepAwakeMode,
+  keepAwakeModePatch,
+  resolveKeepAwakeMode,
   type ResponseStreamingMode,
   type ServerSettings,
   type ServerSettingsPatch,
@@ -141,6 +144,32 @@ const STREAMING_CHOICES: ReadonlyArray<{
   },
 ];
 
+const KEEP_AWAKE_CHOICES: ReadonlyArray<{
+  readonly mode: KeepAwakeMode;
+  readonly label: string | Msg;
+  readonly description: string;
+}> = [
+  {
+    mode: "off",
+    label: msg({ context: "keep awake mode" })`Off`,
+    description: msg("Allow the computer to sleep normally."),
+  },
+  {
+    mode: "while-agents-work",
+    label: msg({ context: "keep awake mode" })`While agents work`,
+    description: msg(
+      "Stop the computer from sleeping while agents work. Closing a laptop lid still sleeps it.",
+    ),
+  },
+  {
+    mode: "while-running",
+    label: msg({ context: "keep awake mode" })`While running`,
+    description: msg(
+      "Stop the computer from sleeping while KQ Code is running. Closing a laptop lid still sleeps it.",
+    ),
+  },
+];
+
 // Only servers with thread auto-settlement store these, so other targets get the rest of a patch.
 const AUTO_SETTLE_SETTING_KEYS: ReadonlySet<string> = new Set([
   "sidebarAutoSettleOnMerge",
@@ -219,6 +248,15 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
   const isMixed = (key: keyof ServerSettings) =>
     reference === null ||
     displayTargets.some((entry) => entry.settings[key] !== reference.settings[key]);
+  const keepAwakeMode: KeepAwakeMode | null =
+    reference === null
+      ? null
+      : displayTargets.every(
+            (entry) =>
+              resolveKeepAwakeMode(entry.settings) === resolveKeepAwakeMode(reference.settings),
+          )
+        ? resolveKeepAwakeMode(reference.settings)
+        : null;
   const writeSettings = useSettingsWriter();
   const write = (patch: ServerSettingsPatch) => {
     if (writeInFlight.current) {
@@ -569,36 +607,35 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                       onValueChange={(value) => write({ continueThreadsAfterServerUpdate: value })}
                     />
                   </View>
-                  <View className="border-t border-border-subtle">
-                    <SettingsSwitchRow
-                      icon="bolt.circle"
-                      label={gt`Keep awake while agents work`}
-                      subtitle={managedSubtitle(
-                        "keepAwakeWhileAgentsWork",
-                        projectSelected
-                          ? gt`Environment-wide setting. Select All projects to change it.`
-                          : gt`Stop the computer from sleeping while agents work. Closing a laptop lid still sleeps it.`,
-                      )}
-                      value={uniform("keepAwakeWhileAgentsWork")}
-                      disabled={disabledFor("keepAwakeWhileAgentsWork")}
-                      onValueChange={(value) => write({ keepAwakeWhileAgentsWork: value })}
+                </SettingsSection>
+                <SettingsSection
+                  title={gt`Keep awake`}
+                  footer={
+                    managed("keepAwakeWhileRunning", "keepAwakeWhileAgentsWork") ??
+                    (projectSelected
+                      ? gt`Environment-wide setting. Select All projects to change it.`
+                      : undefined)
+                  }
+                  trailing={
+                    pendingWrites === 0 && keepAwakeMode === null ? (
+                      <MixedValuesLabel projectSelected={projectSelected} />
+                    ) : null
+                  }
+                >
+                  {KEEP_AWAKE_CHOICES.map((choice, index) => (
+                    <SettingsChoiceRow
+                      key={choice.mode}
+                      label={m(choice.label)}
+                      description={m(choice.description)}
+                      selected={keepAwakeMode === choice.mode}
+                      separated={index > 0}
+                      disabled={
+                        disabledFor("keepAwakeWhileAgentsWork") ||
+                        disabledFor("keepAwakeWhileRunning")
+                      }
+                      onPress={() => write(keepAwakeModePatch(choice.mode))}
                     />
-                  </View>
-                  <View className="border-t border-border-subtle">
-                    <SettingsSwitchRow
-                      icon="bolt.circle"
-                      label={gt`Keep awake while running`}
-                      subtitle={managedSubtitle(
-                        "keepAwakeWhileRunning",
-                        projectSelected
-                          ? gt`Environment-wide setting. Select All projects to change it.`
-                          : gt`Stop the computer from sleeping while KQ Code is running. Closing a laptop lid still sleeps it.`,
-                      )}
-                      value={uniform("keepAwakeWhileRunning")}
-                      disabled={disabledFor("keepAwakeWhileRunning")}
-                      onValueChange={(value) => write({ keepAwakeWhileRunning: value })}
-                    />
-                  </View>
+                  ))}
                 </SettingsSection>
               </>
             ) : null}

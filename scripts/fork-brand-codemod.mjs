@@ -65,6 +65,7 @@ const SKIP_DIRS = new Set([
   "node_modules",
   ".t3",
   "dist",
+  "dist-electron",
   "build",
   ".vite-plus",
   ".pnpm-store",

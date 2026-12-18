@@ -2584,3 +2584,28 @@ export const ClientSettingsPatch = Schema.Struct({
   mathRenderingEnabled: Schema.optionalKey(Schema.Boolean),
 });
 export type ClientSettingsPatch = typeof ClientSettingsPatch.Type;
+
+export type KeepAwakeMode = "off" | "while-agents-work" | "while-running";
+
+export function resolveKeepAwakeMode(settings: {
+  readonly keepAwakeWhileAgentsWork: boolean;
+  readonly keepAwakeWhileRunning: boolean;
+}): KeepAwakeMode {
+  if (settings.keepAwakeWhileRunning) return "while-running";
+  if (settings.keepAwakeWhileAgentsWork) return "while-agents-work";
+  return "off";
+}
+
+export function keepAwakeModePatch(mode: KeepAwakeMode): {
+  readonly keepAwakeWhileAgentsWork: boolean;
+  readonly keepAwakeWhileRunning: boolean;
+} {
+  switch (mode) {
+    case "off":
+      return { keepAwakeWhileAgentsWork: false, keepAwakeWhileRunning: false };
+    case "while-agents-work":
+      return { keepAwakeWhileAgentsWork: true, keepAwakeWhileRunning: false };
+    case "while-running":
+      return { keepAwakeWhileAgentsWork: false, keepAwakeWhileRunning: true };
+  }
+}

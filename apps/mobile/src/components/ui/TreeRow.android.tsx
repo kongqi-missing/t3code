@@ -12,23 +12,26 @@ import {
   TreeRowControls,
   TreeRowDisclosure,
 } from "./TreeRow.shared";
-import type { TreeRowProps, TreeRowStop } from "./TreeRow.types";
+import type { TreeRowAction, TreeRowProps } from "./TreeRow.types";
 import { useAndroidControlSizing } from "./useAndroidControlSizing";
 
 export { TREE_TEXT_INSET, TreeBranch } from "./TreeRow.shared";
 
 /**
- * Matches iOS's compact 28dp Stop circle left of the flush-right disclosure (`[●] [>]`).
- * `TreeRowBody` reserves the stop slot inside `RowPressable` so the disclosure chevron stays part
- * of the row target and `footer` keeps full width; the 48dp Material stop button renders as a
+ * Matches iOS's compact 28dp action circle left of the flush-right disclosure (`[●] [>]`).
+ * `TreeRowBody` reserves the action slot inside `RowPressable` so the disclosure chevron stays part
+ * of the row target and `footer` keeps full width; the 48dp Material button renders as a
  * sibling over that slot so TalkBack gets its own focus stop without nesting Pressables.
  */
 export function TreeRow(props: TreeRowProps) {
-  const { onPress, stop } = props;
+  const { onPress, stop, action } = props;
+  const rowAction: TreeRowAction | null = stop
+    ? { ...stop, icon: "stop.fill", actionName: "stop" }
+    : (action ?? null);
   const { buttonSize } = useAndroidControlSizing();
   const { fontScale } = useWindowDimensions();
   const [headerBandHeight, setHeaderBandHeight] = useState<number | null>(null);
-  const needsMeasuredTop = stop != null && props.footer != null;
+  const needsMeasuredTop = rowAction != null && props.footer != null;
 
   const handleHeaderBandLayout = (event: LayoutChangeEvent) => {
     const nextHeight = event.nativeEvent.layout.height;
@@ -40,9 +43,9 @@ export function TreeRow(props: TreeRowProps) {
       {...props}
       onHeaderBandLayout={needsMeasuredTop ? handleHeaderBandLayout : undefined}
       controls={
-        stop || onPress ? (
+        rowAction || onPress ? (
           <TreeRowControls>
-            {stop ? <View style={{ width: buttonSize }} /> : null}
+            {rowAction ? <View style={{ width: buttonSize }} /> : null}
             {onPress ? <TreeRowDisclosure disclosure={props.disclosure} /> : null}
           </TreeRowControls>
         ) : null
@@ -71,7 +74,7 @@ export function TreeRow(props: TreeRowProps) {
     </View>
   );
 
-  if (!stop) {
+  if (!rowAction) {
     return mainRow;
   }
 
@@ -95,26 +98,26 @@ export function TreeRow(props: TreeRowProps) {
           ...(props.footer ? { top: footerAlignedTop } : { top: 0, bottom: 0 }),
         }}
       >
-        <AndroidCompactStopButton stop={stop} buttonSize={buttonSize} />
+        <AndroidCompactRowActionButton action={rowAction} buttonSize={buttonSize} />
       </View>
     </View>
   );
 }
 
-function AndroidCompactStopButton(props: {
-  readonly stop: TreeRowStop;
+function AndroidCompactRowActionButton(props: {
+  readonly action: TreeRowAction;
   readonly buttonSize: number;
 }) {
-  const { disabled } = props.stop;
+  const { disabled } = props.action;
   const { buttonSize } = props;
   return (
     // Never `disabled`: a disabled Pressable declines the touch and the sibling row underneath would open instead.
     <Pressable
       accessible
       accessibilityRole="button"
-      accessibilityLabel={props.stop.accessibilityLabel}
+      accessibilityLabel={props.action.accessibilityLabel}
       accessibilityState={{ disabled: Boolean(disabled) }}
-      onPress={disabled ? undefined : props.stop.onPress}
+      onPress={disabled ? undefined : props.action.onPress}
       android_ripple={
         disabled
           ? undefined
@@ -133,7 +136,7 @@ function AndroidCompactStopButton(props: {
         )}
       >
         <SymbolView
-          name="stop.fill"
+          name={props.action.icon}
           size={12}
           tintColorClassName={disabled ? "accent-icon-subtle" : "accent-danger-foreground"}
         />

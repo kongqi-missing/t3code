@@ -88,9 +88,11 @@ import { phaseElapsed } from "./ThreadLineageWorkflowRow";
 import { ThreadRelationshipIcon, threadRelationshipStatusLabel } from "./ThreadRelationshipIcon";
 import { EnvironmentSubagentAvatar } from "./V2LifecycleRow";
 import {
+  groupSubagentOverviewRows,
   resolvePanelSubagentStopTarget,
   toSubagentElapsedInput,
   type PanelSubagentStopTarget,
+  type SubagentOverviewSectionKind,
 } from "./threadSubagentsPanel.logic";
 
 const ROW_CLASS =
@@ -972,6 +974,19 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
     );
   }
 
+  const sections = groupSubagentOverviewRows(overview.rows);
+  const showSectionHeaders = sections.length > 1;
+  const sectionLabel = (kind: SubagentOverviewSectionKind): string => {
+    switch (kind) {
+      case "active":
+        return gt({ context: "subagents panel section" })`Active`;
+      case "kept":
+        return gt`Kept agents`;
+      case "earlier":
+        return gt({ context: "subagents panel section" })`Earlier`;
+    }
+  };
+
   return (
     <TooltipProvider>
       <PanelCtx
@@ -1009,11 +1024,31 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
         <div data-testid="thread-subagents-panel" className="flex h-full min-h-0 flex-col">
           <ScrollArea scrollFade className="min-h-0 flex-1">
             <div className="flex flex-col p-1.5">
-              <ul aria-label={gt`Subagents`} className="m-0 flex list-none flex-col p-0">
-                {overview.rows.map((row) => (
-                  <SubagentRowItem key={row.key} row={row} />
-                ))}
-              </ul>
+              {showSectionHeaders ? (
+                <div className="flex flex-col gap-2">
+                  {sections.map((section) => {
+                    const label = sectionLabel(section.kind);
+                    return (
+                      <section key={section.kind} className="flex flex-col">
+                        <div className="px-2 pt-1 pb-0.5 text-2xs font-medium text-muted-foreground">
+                          {label}
+                        </div>
+                        <ul aria-label={label} className="m-0 flex list-none flex-col p-0">
+                          {section.rows.map((row) => (
+                            <SubagentRowItem key={row.key} row={row} />
+                          ))}
+                        </ul>
+                      </section>
+                    );
+                  })}
+                </div>
+              ) : (
+                <ul aria-label={gt`Subagents`} className="m-0 flex list-none flex-col p-0">
+                  {overview.rows.map((row) => (
+                    <SubagentRowItem key={row.key} row={row} />
+                  ))}
+                </ul>
+              )}
               {familyReadState === "failed" ? (
                 <div className="mt-2 flex items-center justify-between gap-2 border-t border-border/60 px-2 pt-2 text-xs text-muted-foreground">
                   <span className="min-w-0 truncate">

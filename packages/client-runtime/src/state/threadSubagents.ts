@@ -467,6 +467,11 @@ function compareOverviewNodes(left: OverviewTreeNode, right: OverviewTreeNode): 
   if (left.row.subtreeActive !== right.row.subtreeActive) {
     return left.row.subtreeActive ? -1 : 1;
   }
+  const leftKept = left.row.subagent?.disposition === "kept";
+  const rightKept = right.row.subagent?.disposition === "kept";
+  if (leftKept !== rightKept) {
+    return leftKept ? -1 : 1;
+  }
   if (left.row.sortTimeMs !== right.row.sortTimeMs) {
     return right.row.sortTimeMs - left.row.sortTimeMs;
   }

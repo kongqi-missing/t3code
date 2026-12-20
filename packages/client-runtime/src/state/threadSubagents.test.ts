@@ -10,6 +10,7 @@ import {
 import * as DateTime from "effect/DateTime";
 
 import {
+  deriveThreadSubagentsOverview,
   deriveThreadTurnSubagents,
   resolveSubagentPillSegment,
   resolveSubagentStopTarget,
@@ -334,5 +335,59 @@ describe("resolveSubagentStopTarget", () => {
         nativeTaskRef: { ...native.nativeTaskRef, nativeId: "" },
       }),
     ).toBeNull();
+  });
+});
+
+describe("deriveThreadSubagentsOverview", () => {
+  it("orders active subagents first, then kept, then earlier finished, and excludes retired", () => {
+    const overview = deriveThreadSubagentsOverview({
+      currentThreadId: ThreadId.make("thread-1"),
+      projection: {
+        runs: [finishedRun, run("run-2", "running")],
+        subagents: [
+          subagent({
+            id: "earlier-newer",
+            childThreadId: ThreadId.make("child-earlier"),
+            status: "completed",
+            startedAt: at("2026-06-20T00:00:05.000Z"),
+            completedAt: at("2026-06-20T00:00:06.000Z"),
+            updatedAt: at("2026-06-20T00:00:06.000Z"),
+          }),
+          subagent({
+            id: "kept-older",
+            childThreadId: ThreadId.make("child-kept"),
+            status: "completed",
+            disposition: "kept",
+            startedAt: at("2026-06-20T00:00:01.000Z"),
+            completedAt: at("2026-06-20T00:00:02.000Z"),
+            updatedAt: at("2026-06-20T00:00:02.000Z"),
+          }),
+          subagent({
+            id: "retired-agent",
+            childThreadId: ThreadId.make("child-retired"),
+            status: "completed",
+            disposition: "retired",
+            startedAt: at("2026-06-20T00:00:09.000Z"),
+            completedAt: at("2026-06-20T00:00:10.000Z"),
+            updatedAt: at("2026-06-20T00:00:10.000Z"),
+          }),
+          subagent({
+            id: "active-agent",
+            runId: RunId.make("run-2"),
+            childThreadId: ThreadId.make("child-active"),
+            status: "running",
+            startedAt: at("2026-06-20T00:00:03.000Z"),
+            updatedAt: at("2026-06-20T00:00:03.000Z"),
+          }),
+        ],
+      },
+      shells: [],
+    });
+
+    expect(overview.rows.map((row) => row.subagent?.id)).toEqual([
+      NodeId.make("active-agent"),
+      NodeId.make("kept-older"),
+      NodeId.make("earlier-newer"),
+    ]);
   });
 });

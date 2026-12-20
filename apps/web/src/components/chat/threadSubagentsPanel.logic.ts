@@ -6,6 +6,7 @@ import {
   resolveShellReconciledSubagentTiming,
   type OverviewSubagentStopTarget,
   type SubagentShellTimingSource,
+  type ThreadSubagentOverviewRow,
 } from "@t3tools/client-runtime/state/thread-subagents";
 import { resolveActiveThreadRun } from "@t3tools/client-runtime/state/thread-workflows";
 import {
@@ -201,4 +202,38 @@ function subagentChildKey(
   if (subagent.childThreadId !== null) return `thread:${subagent.childThreadId}`;
   const remote = subagent.remoteChild;
   return remote === undefined ? null : `remote:${remote.environmentId}:${remote.threadId}`;
+}
+
+export type SubagentOverviewSectionKind = "active" | "kept" | "earlier";
+
+export interface SubagentOverviewSection {
+  readonly kind: SubagentOverviewSectionKind;
+  readonly rows: ReadonlyArray<ThreadSubagentOverviewRow>;
+}
+
+const SECTION_ORDER: ReadonlyArray<SubagentOverviewSectionKind> = ["active", "kept", "earlier"];
+
+function rootRowSectionKind(row: ThreadSubagentOverviewRow): SubagentOverviewSectionKind {
+  if (row.subtreeActive) return "active";
+  if (row.subagent?.disposition === "kept") return "kept";
+  return "earlier";
+}
+
+export function groupSubagentOverviewRows(
+  rows: ReadonlyArray<ThreadSubagentOverviewRow>,
+): ReadonlyArray<SubagentOverviewSection> {
+  const buckets: Record<SubagentOverviewSectionKind, ThreadSubagentOverviewRow[]> = {
+    active: [],
+    kept: [],
+    earlier: [],
+  };
+  let currentKind: SubagentOverviewSectionKind = "earlier";
+  for (const row of rows) {
+    if (row.depth === 0) currentKind = rootRowSectionKind(row);
+    buckets[currentKind].push(row);
+  }
+  return SECTION_ORDER.filter((kind) => buckets[kind].length > 0).map((kind) => ({
+    kind,
+    rows: buckets[kind],
+  }));
 }

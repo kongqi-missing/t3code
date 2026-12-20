@@ -5,23 +5,27 @@ import { cn } from "../../lib/cn";
 import { SymbolView } from "./AppSymbol";
 import { RowPressable } from "./RowPressable";
 import { TreeRowBody, TreeRowControls, TreeRowDisclosure } from "./TreeRow.shared";
-import type { TreeRowProps, TreeRowStop } from "./TreeRow.types";
+import type { TreeRowAction, TreeRowProps } from "./TreeRow.types";
 
 export { TREE_TEXT_INSET, TreeBranch } from "./TreeRow.shared";
 
 /**
- * The whole row is one VoiceOver element, so Stop sits inside it and is offered as a custom
- * action. Its 44pt box is a real layout box, so a touch anywhere in it never reaches the row.
+ * The whole row is one VoiceOver element, so trailing actions sit inside it and are offered as
+ * custom actions. The 44pt box is a real layout box, so a touch anywhere in it never opens the row.
  */
 export function TreeRow(props: TreeRowProps) {
-  const { onPress, stop } = props;
+  const { onPress, stop, action } = props;
+  const rowAction: TreeRowAction | null = stop
+    ? { ...stop, icon: "stop.fill", actionName: "stop" }
+    : (action ?? null);
+  const actionName = rowAction?.actionName ?? "action";
   const body = (
     <TreeRowBody
       {...props}
       controls={
-        stop || onPress ? (
+        rowAction || onPress ? (
           <TreeRowControls>
-            {stop ? <CompactStopButton stop={stop} /> : null}
+            {rowAction ? <CompactRowActionButton action={rowAction} /> : null}
             {onPress ? <TreeRowDisclosure disclosure={props.disclosure} /> : null}
           </TreeRowControls>
         ) : null
@@ -35,11 +39,15 @@ export function TreeRow(props: TreeRowProps) {
     accessibilityState: props.accessibilityState,
     accessibilityActions: [
       ...(onPress ? [{ name: "activate" }] : []),
-      ...(stop && !stop.disabled ? [{ name: "stop", label: stop.accessibilityLabel }] : []),
+      ...(rowAction && !rowAction.disabled
+        ? [{ name: actionName, label: rowAction.accessibilityLabel }]
+        : []),
     ],
     onAccessibilityAction: (event: AccessibilityActionEvent) => {
       if (event.nativeEvent.actionName === "activate") onPress?.();
-      if (event.nativeEvent.actionName === "stop" && stop && !stop.disabled) stop.onPress();
+      if (event.nativeEvent.actionName === actionName && rowAction && !rowAction.disabled) {
+        rowAction.onPress();
+      }
     },
   };
   return onPress ? (
@@ -56,13 +64,13 @@ export function TreeRow(props: TreeRowProps) {
   );
 }
 
-function CompactStopButton(props: { readonly stop: TreeRowStop }) {
-  const { disabled } = props.stop;
+function CompactRowActionButton(props: { readonly action: TreeRowAction }) {
+  const { disabled } = props.action;
   return (
     // Never `disabled`: a disabled Pressable declines the touch and the row would open instead.
     <Pressable
       accessible={false}
-      onPress={disabled ? undefined : props.stop.onPress}
+      onPress={disabled ? undefined : props.action.onPress}
       className="size-11 items-center justify-center"
     >
       <View
@@ -72,7 +80,7 @@ function CompactStopButton(props: { readonly stop: TreeRowStop }) {
         )}
       >
         <SymbolView
-          name="stop.fill"
+          name={props.action.icon}
           size={12}
           tintColorClassName={disabled ? "accent-icon-subtle" : "accent-danger-foreground"}
         />

@@ -8,6 +8,11 @@ export interface TreeRowStop {
   readonly onPress: () => void;
 }
 
+export interface TreeRowAction extends TreeRowStop {
+  readonly icon: AppSymbolName;
+  readonly actionName?: string;
+}
+
 export interface TreeRowProps {
   /** Depth in the tree. Each level indents one step; steps past the fourth are narrower. */
   readonly level: number;
@@ -30,6 +35,7 @@ export interface TreeRowProps {
   readonly accessibilityHint?: string;
   readonly accessibilityState?: { readonly expanded?: boolean };
   readonly stop?: TreeRowStop | null;
+  readonly action?: TreeRowAction | null;
 }
 
 export interface TreeBranchProps {

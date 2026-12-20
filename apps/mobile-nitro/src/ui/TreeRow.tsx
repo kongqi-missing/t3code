@@ -32,6 +32,10 @@ export interface TreeRowStop {
   readonly onPress: () => void;
 }
 
+export interface TreeRowAction extends TreeRowStop {
+  readonly icon: string;
+}
+
 export interface TreeRowProps {
   /** Depth in the tree. Each level indents one step; steps past the fourth are narrower. */
   readonly level: number;
@@ -50,6 +54,7 @@ export interface TreeRowProps {
   readonly onPress?: (() => void) | undefined;
   readonly disclosure?: string;
   readonly stop?: TreeRowStop | null;
+  readonly action?: TreeRowAction | null;
 }
 
 const indentOf = (level: number) =>
@@ -99,12 +104,13 @@ const ELBOW_LAYOUT = {
 } as const;
 
 /**
- * apps/mobile's TreeRow: a row of a connected tree. Stop is a sibling of the row's press target,
- * so a touch on it never opens the row.
+ * apps/mobile's TreeRow: a row of a connected tree. Trailing action is a sibling of the row's
+ * press target, so a touch on it never opens the row.
  */
 export function TreeRow(props: TreeRowProps) {
   const theme = useTheme();
-  const { level, onPress, stop, branch, stem } = props;
+  const { level, onPress, stop, action, branch, stem } = props;
+  const rowAction: TreeRowAction | null = stop ? { ...stop, icon: "stop.fill" } : (action ?? null);
   const indent = indentOf(level);
   const step = indent - indentOf(level - 1);
   const lead = (
@@ -130,7 +136,7 @@ export function TreeRow(props: TreeRowProps) {
     paddingBottom: PAD_Y,
   };
   const body =
-    stop == null ? (
+    rowAction == null ? (
       <View layout={padding}>
         <View layout={BAND_LAYOUT}>
           <View layout={FILL}>{lead}</View>
@@ -151,21 +157,21 @@ export function TreeRow(props: TreeRowProps) {
           <View layout={CONTROLS_LAYOUT}>
             <Pressable
               onPress={() => {
-                if (!stop.disabled) stop.onPress();
+                if (!rowAction.disabled) rowAction.onPress();
               }}
               layout={STOP_HIT_LAYOUT}
             >
               <View
                 layout={STOP_CIRCLE_LAYOUT}
                 style={{
-                  background: stop.disabled ? theme.subtleStrong : theme.dangerBackground,
+                  background: rowAction.disabled ? theme.subtleStrong : theme.dangerBackground,
                   cornerRadius: 14,
                 }}
               >
                 <Icon
-                  name="stop.fill"
+                  name={rowAction.icon}
                   size={12}
-                  color={stop.disabled ? theme.iconSubtle : theme.danger}
+                  color={rowAction.disabled ? theme.iconSubtle : theme.danger}
                 />
               </View>
             </Pressable>
@@ -215,7 +221,7 @@ export function TreeRow(props: TreeRowProps) {
           style={{ background: lineColor(theme, stem.active) }}
         />
       ) : null}
-      {stop == null && onPress !== undefined ? (
+      {rowAction == null && onPress !== undefined ? (
         <Pressable onPress={onPress}>{body}</Pressable>
       ) : (
         body

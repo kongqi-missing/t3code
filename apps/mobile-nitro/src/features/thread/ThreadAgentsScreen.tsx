@@ -51,7 +51,13 @@ import { NavigationBar } from "../../ui/NavigationBar.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { useTheme } from "../../ui/theme.ts";
-import { TreeBranch, TreeCard, TreeRow, type TreeRowProps } from "../../ui/TreeRow.tsx";
+import {
+  TreeBranch,
+  TreeCard,
+  TreeRow,
+  type TreeRowAction,
+  type TreeRowProps,
+} from "../../ui/TreeRow.tsx";
 import { confirmAction, showAlert } from "../../ui/uikit.ts";
 import { QueuedPill } from "./QueueSheet.tsx";
 import {
@@ -266,25 +272,27 @@ function AgentBranches(props: {
   });
 }
 
-function RetireButton(props: {
+function useSubagentRetire(input: {
   readonly environmentId: EnvironmentId;
-  readonly subagent: Subagent;
-}) {
-  const theme = useTheme();
+  readonly subagent: Subagent | null;
+}): TreeRowAction | null {
   const m = useMessages();
-  const canRetire = useEnvironmentScope(props.environmentId, AuthOrchestrationOperateScope);
+  const canRetire = useEnvironmentScope(input.environmentId, AuthOrchestrationOperateScope);
   const [retiring, setRetiring] = useState(false);
+  const subagent = input.subagent;
   if (
+    subagent === null ||
     !canRetire ||
-    props.subagent.origin !== "app_owned" ||
-    props.subagent.disposition !== "kept" ||
-    props.subagent.childThreadId === null ||
-    isActiveSubagentStatus(props.subagent.status)
+    subagent.origin !== "app_owned" ||
+    subagent.disposition !== "kept" ||
+    subagent.childThreadId === null ||
+    isActiveSubagentStatus(subagent.status)
   ) {
     return null;
   }
-  const label = resolveSubagentRowPresentation(props.subagent, false, m).title;
+  const label = resolveSubagentRowPresentation(subagent, false, m).title;
   const retire = async () => {
+    if (retiring) return;
     const confirmed = await confirmAction({
       title: m(msg("Retire subagent?")),
       message: m(msg`Retire ${{ label }} and archive its thread?`),
@@ -294,10 +302,10 @@ function RetireButton(props: {
     if (!confirmed) return;
     setRetiring(true);
     const result = await runAtomCommand(appAtomRegistry, threadEnvironment.setSubagentDisposition, {
-      environmentId: props.environmentId,
+      environmentId: input.environmentId,
       input: {
-        threadId: props.subagent.threadId,
-        taskId: props.subagent.id,
+        threadId: subagent.threadId,
+        taskId: subagent.id,
         disposition: "retired",
       },
     });
@@ -306,25 +314,13 @@ function RetireButton(props: {
       void showAlert(mNow(msg("Could not retire subagent")), "");
     }
   };
-  return (
-    <Pressable
-      onPress={() => {
-        if (!retiring) void retire();
-      }}
-      layout={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
-    >
-      <View
-        layout={{ width: 32, height: 32, alignItems: "center", justifyContent: "center" }}
-        style={{
-          background: theme.dangerBackground,
-          cornerRadius: 16,
-          opacity: retiring ? 0.4 : 1,
-        }}
-      >
-        <Icon name="archivebox" size={12} color={theme.danger} />
-      </View>
-    </Pressable>
-  );
+  return {
+    icon: "archivebox",
+    disabled: retiring,
+    onPress: () => {
+      void retire();
+    },
+  };
 }
 
 function AgentRow(props: {
@@ -345,6 +341,10 @@ function AgentRow(props: {
     childShell: row.childShell,
     active: row.active,
     stopTarget: row.stopTarget,
+  });
+  const retire = useSubagentRetire({
+    environmentId,
+    subagent: row.subagent,
   });
   const displaySubagent =
     row.subagent ??
@@ -372,66 +372,55 @@ function AgentRow(props: {
   const presentation = resolveSubagentRowPresentation(displaySubagent, target !== null, m);
 
   return (
-    <View layout={{ flexDirection: "row", alignItems: "center" }}>
-      <View layout={{ flex: 1 }}>
-        <TreeRow
-          level={props.level}
-          branch={props.branch}
-          stem={props.stem}
-          leading={<SubagentStatusDot tone={presentation.tone} />}
-          title={presentation.title}
-          meta={
+    <TreeRow
+      level={props.level}
+      branch={props.branch}
+      stem={props.stem}
+      leading={<SubagentStatusDot tone={presentation.tone} />}
+      title={presentation.title}
+      meta={
+        <>
+          <MetaText medium color={toneColor(theme, presentation.tone)}>
+            {presentation.statusLabel}
+          </MetaText>
+          {row.subagent?.disposition === "kept" ? (
             <>
-              <MetaText medium color={toneColor(theme, presentation.tone)}>
-                {presentation.statusLabel}
-              </MetaText>
-              {row.subagent?.disposition === "kept" ? (
-                <>
-                  <MetaSeparator />
-                  <MetaText medium>
-                    {m(msg({ context: "subagent lifecycle badge" })`Kept`)}
-                  </MetaText>
-                </>
-              ) : null}
-              <MetaElapsed
-                timing={{
-                  status: row.status,
-                  startedAt: row.startedAt === null ? null : DateTime.formatIso(row.startedAt),
-                  completedAt:
-                    row.completedAt === null ? null : DateTime.formatIso(row.completedAt),
-                }}
-              />
-              {presentation.runsOn === null ? null : (
-                <>
-                  <MetaSeparator />
-                  <MetaText shrink>{m(msg`on ${{ label: presentation.runsOn }}`)}</MetaText>
-                </>
-              )}
               <MetaSeparator />
-              <SubagentMetadataSegments environmentId={environmentId} subagent={displaySubagent} />
+              <MetaText medium>{m(msg({ context: "subagent lifecycle badge" })`Kept`)}</MetaText>
             </>
-          }
-          footer={
-            presentation.detail ? (
-              <Text
-                fontSize={13}
-                color={presentation.tone === "failed" ? theme.closed : theme.muted}
-                numberOfLines={3}
-              >
-                {presentation.detail}
-              </Text>
-            ) : null
-          }
-          onPress={
-            target === null ? undefined : () => props.tree.onOpen(target, presentation.title)
-          }
-          stop={stop}
-        />
-      </View>
-      {row.subagent !== null ? (
-        <RetireButton environmentId={environmentId} subagent={row.subagent} />
-      ) : null}
-    </View>
+          ) : null}
+          <MetaElapsed
+            timing={{
+              status: row.status,
+              startedAt: row.startedAt === null ? null : DateTime.formatIso(row.startedAt),
+              completedAt: row.completedAt === null ? null : DateTime.formatIso(row.completedAt),
+            }}
+          />
+          {presentation.runsOn === null ? null : (
+            <>
+              <MetaSeparator />
+              <MetaText shrink>{m(msg`on ${{ label: presentation.runsOn }}`)}</MetaText>
+            </>
+          )}
+          <MetaSeparator />
+          <SubagentMetadataSegments environmentId={environmentId} subagent={displaySubagent} />
+        </>
+      }
+      footer={
+        presentation.detail ? (
+          <Text
+            fontSize={13}
+            color={presentation.tone === "failed" ? theme.closed : theme.muted}
+            numberOfLines={3}
+          >
+            {presentation.detail}
+          </Text>
+        ) : null
+      }
+      onPress={target === null ? undefined : () => props.tree.onOpen(target, presentation.title)}
+      stop={stop}
+      action={stop === null ? retire : null}
+    />
   );
 }
 
